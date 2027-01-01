@@ -2,12 +2,70 @@
 
 A Dynamic Island / Notch-style overlay at the top-center of your Windows screen that tracks running AIs and surfaces permission & input prompts from **Claude Code**, **Cursor**, **Antigravity**, and **Chrome** (ChatGPT, Gemini, Claude.ai).
 
-## Quick Start
+## Setup guide
+
+You need Windows 10 or 11 and [Node.js](https://nodejs.org) 22 or newer. Do steps 1–3, then only the parts of step 4 for the AIs you use.
+
+### Step 1: Get the project
+Download it (on GitHub: **Code → Download ZIP**, then extract it) or clone it with git. Put the folder somewhere permanent: the integrations point to it, so moving it later means setting them up again.
+
+### Step 2: Install and start it
+Open PowerShell in the project folder and run:
 
 ```powershell
 npm install
+```
+
+```powershell
 npm start
 ```
+
+Leave that window open while you use the Notch. Nothing appears on the screen yet except a colorful **A** near the clock. If you don't see it, click the **^** arrow and drag the **A** onto the taskbar.
+
+### Step 3: Check that it works
+Right-click the **A** and choose **Simulate Git Permission Prompt**. A card should open at the top middle of the screen. Click **Approve** or **Deny** to close it; this test runs no command.
+
+### Step 4: Connect your AIs
+
+| AI | What to do |
+| --- | --- |
+| Claude Code (terminal or desktop app) | [Add the hooks](#1-claude-code-approve--deny-git--shell-commands) to your Claude settings |
+| ChatGPT, Gemini, Claude in Chrome | [Load the Chrome extension](#2-chrome-browser-chatgpt-gemini-claudeai) |
+| Claude desktop chat | Nothing, it works by itself |
+| Antigravity | [Run the installer](#3-antigravity) |
+| Cursor and other tools | [Use the bridge script](#4-cursor-and-other-tools) |
+
+Then give the AI something to do and hover over the **A**: it should be in the list as **Working**.
+
+### Step 5: Start it with Windows (optional)
+Right-click the **A** and tick **Start with Windows**, so you don't need `npm start` any more. Details are [below](#start-with-windows).
+
+## Using it every day
+
+| You want to | Do this |
+| --- | --- |
+| See what your AIs are doing | Hover over the **A** |
+| Go to an AI | Click its row in the list |
+| Allow or refuse a command | Click **Approve** or **Deny** on the card |
+| Answer a question | Click **Focus Window** or **Open Tab** and answer in the AI itself |
+| Put a card away for now | Click the **^** on the card; an orange dot stays until you answer |
+| Have no cards for a while | Right-click the **A** → **Stop AI Notch** |
+| Close it completely | Right-click the **A** → **Quit AI Notch** |
+
+## If something doesn't work
+
+| Problem | Try this |
+| --- | --- |
+| No **A** near the clock | Look behind the **^** arrow, and check that `npm start` is still running |
+| "Port 47821 is already in use" | Another copy or program uses it. Quit the older copy and start again |
+| ChatGPT, Gemini or Claude in Chrome is missing | Reload the extension in `chrome://extensions`, then refresh the AI's tab |
+| The extension shows `ERR_CONNECTION_REFUSED` | The Notch wasn't running at that moment. Start it; the extension reconnects by itself |
+| Claude Code is missing | Check the folder path in your hooks, then start a new Claude Code session |
+| No card for a Claude Code command | Claude Code only asks when your permission rules don't already allow the command |
+| Only an orange dot, no card | You are already looking at the session that asks, or you collapsed the card. Hover over the dot |
+| Antigravity is missing | Run its installer again and restart Antigravity |
+
+## Details
 
 The Notch shows only its tray icon until an AI needs you; then a card opens at the top-center of your primary display. It listens on `http://127.0.0.1:47821` (HTTP + WebSocket).
 
@@ -43,7 +101,12 @@ npm run test:sim
 ## Integrations
 
 ### 1. Claude Code (Approve / Deny `git` & Shell Commands)
-Copy the hook config from `integrations/claude-code/settings.example.json` into your `~/.claude/settings.json` (merging with any existing hooks).
+1. Make a copy of your settings file `%USERPROFILE%\.claude\settings.json`, if you have one, so you can go back.
+2. Open `integrations/claude-code/settings.example.json` and copy its `hooks` part into your settings file. If you already have hooks, keep them and add these next to them.
+3. In what you copied, replace every `c:/personal projects/notch for ai` with the path of your own project folder, written with `/` instead of `\`.
+4. Start a new Claude Code session.
+
+Good to know:
 - `PermissionRequest` shows **Approve / Deny / Focus** in the Notch only when Claude Code would ask you anyway (shell commands, file edits, web fetches). Anything your permission rules already allow runs without a card.
 - If you copied an older version of this config, replace its `PreToolUse` entry with the new one.
 - If AI Notch isn't running, the hook fails open and falls back to Claude Code's normal terminal prompt.
@@ -55,7 +118,8 @@ Claude's questions and plans, and the desktop app's next-step box when it asks f
 2. Enable **Developer mode** (top right).
 3. Click **Load unpacked** and select `integrations/chrome-extension`.
    If you loaded an older copy, remove it and load it again so it gets the new fixed ID.
-4. Open ChatGPT or Gemini — when it generates in a background tab or asks for confirmation, the Notch updates and lets you click **Open Tab** to jump straight to that tab.
+4. Refresh any AI tabs that were already open.
+5. Open ChatGPT or Gemini — when it generates in a background tab or asks for confirmation, the Notch updates and lets you click **Open Tab** to jump straight to that tab.
 
 ### Claude desktop chat
 Works without setup. While a chat is open in the Claude desktop app, the Notch shows **Claude Chat** as working or finished. It looks for the app's "Stop response" button through Windows accessibility and never reads messages. Limits: English app only, status only, and if you leave the chat before the answer ends its row is removed.
