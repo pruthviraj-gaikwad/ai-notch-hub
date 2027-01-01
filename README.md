@@ -20,9 +20,13 @@ Right-click the Notch's tray icon and tick **Start with Windows**. It adds one s
 Turn it on from a Notch you started yourself in a normal terminal: an entry made by a Notch running inside the Claude app may not be seen by Windows.
 
 ### Cards
+![A card at the top middle of the screen: Claude Code asks to run git push, with Approve, Deny and Focus buttons](docs/card.png)
+
 A card opens by itself when an AI needs your answer. If you collapse it, an orange dot stays until you answer; hover over the dot to see the card. The same dot is shown while you are looking at the Claude Code session that asks, in the Claude desktop app. Switch away without answering and the card opens.
 
 ### List of AIs
+![The list of AIs above the tray icon: ChatGPT and Claude Code are working, Antigravity has finished](docs/tray-list.png)
+
 Hover over the tray icon to see every connected AI and whether it needs you, is working or has finished. Click a row to open its window or tab, or **×** to remove it from the list. AIs that need an answer come first. If the icon is hidden in the **^** menu, drag it onto the taskbar to keep it in reach. Finished AIs leave the list 5 minutes after they finish, and silent ones after an hour.
 
 ### Security
