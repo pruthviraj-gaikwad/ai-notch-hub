@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { EventHub, DEFAULT_PORT } from './hub.js';
 import { focusWindow } from './focus.js';
+import { setStartWithWindows, startsWithWindows } from './startup.js';
 import { loadOrCreateToken } from './token.js';
 
 const require = createRequire(import.meta.url);
@@ -91,6 +92,17 @@ function createTray() {
     },
     { type: 'separator' },
     {
+      id: 'startup',
+      label: 'Start with Windows',
+      type: 'checkbox',
+      checked: startsWithWindows(app),
+      visible: process.platform === 'win32',
+      click: (item) => {
+        setStartWithWindows(app, item.checked);
+        item.checked = startsWithWindows(app); // show what Windows really saved
+      }
+    },
+    {
       label: `Hub Port: ${DEFAULT_PORT}`,
       enabled: false
     },
@@ -100,6 +112,10 @@ function createTray() {
     }
   ]);
 
+  // It can also be switched off in Task Manager while the Notch is running.
+  contextMenu.on('menu-will-show', () => {
+    contextMenu.getMenuItemById('startup').checked = startsWithWindows(app);
+  });
   tray.setContextMenu(contextMenu);
 }
 

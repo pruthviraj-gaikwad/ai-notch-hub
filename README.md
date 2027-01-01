@@ -11,6 +11,11 @@ npm start
 
 The Notch starts as a subtle dot at the top-center of your primary display (click-through when idle) and listens on `http://127.0.0.1:47821` (HTTP + WebSocket).
 
+### Start with Windows
+Right-click the Notch's tray icon and tick **Start with Windows**. It adds one startup entry for your user only; untick it to remove the entry. If you move the project folder, untick and tick it again.
+
+Turn it on from a Notch you started yourself in a normal terminal: an entry made by a Notch running inside the Claude app may not be seen by Windows.
+
 ### The dot
 The Notch stays a small dot: green while an AI is working, blue when one has finished, grey when nothing is going on. It opens by itself only when an AI needs your answer; if you collapse that card, the dot turns orange until you answer.
 
