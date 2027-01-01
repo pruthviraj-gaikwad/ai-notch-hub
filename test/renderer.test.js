@@ -32,12 +32,12 @@ test('a long command shows a hint until it has been scrolled to the end', () => 
 });
 
 test('a finished session is announced, then gives way to a running one', () => {
-  assert.equal(ui.pillWhenJustDone, 'done');
-  assert.equal(ui.pillAfterNotice, 'busy');
+  assert.equal(ui.dotWhenJustDone, 'completed');
+  assert.equal(ui.dotAfterNotice, 'working');
 });
 
 test('hovering lists every AI, and a row opens its own window', () => {
-  assert.equal(ui.modeBeforeHover, 'state-compact');
+  assert.equal(ui.modeBeforeHover, 'state-dot');
   assert.equal(ui.modeOnHover, 'state-list');
   assert.deepEqual(ui.rows, [
     'ChatGPT|Chrome|Working',
@@ -51,6 +51,7 @@ test('hovering lists every AI, and a row opens its own window', () => {
 test('cards come before the list, and a row opens its own card', () => {
   assert.equal(ui.modeWithCard, 'state-expanded');
   assert.equal(ui.modeCollapsed, 'state-list');
+  assert.deepEqual(ui.collapsedAway, ['state-dot', 'attention']);
   assert.equal(ui.urgentFirst, true);
   assert.equal(ui.cardFromRow, 'p2');
   assert.deepEqual(ui.answeredFromRow, ['pending', 'allow', true]);

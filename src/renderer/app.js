@@ -1,9 +1,5 @@
 const notchEl = document.getElementById('notch');
 const dotLed = document.getElementById('dot-led');
-const compactLed = document.getElementById('compact-led');
-const compactSource = document.getElementById('compact-source');
-const compactText = document.getElementById('compact-text');
-const compactBadge = document.getElementById('compact-badge');
 
 const listView = document.getElementById('list-view');
 
@@ -16,7 +12,7 @@ const expMore = document.getElementById('exp-more');
 const expActions = document.getElementById('exp-actions');
 const btnCollapse = document.getElementById('btn-collapse');
 
-// A finished session is announced this long before running ones take over the pill again.
+// A finished session is announced this long before running ones take over the dot again.
 const COMPLETED_NOTICE_MS = 8000;
 // Longer than a double-click, so its second click cannot answer the next card.
 const ANSWER_GUARD_MS = 700;
@@ -49,17 +45,6 @@ notchEl.addEventListener('mouseleave', () => {
   isHovered = false;
   window.notchAPI.setInteractive(false);
   render();
-});
-
-notchEl.addEventListener('click', (e) => {
-  if (e.target.closest('button')) return;
-  if (notchEl.classList.contains('state-compact') || notchEl.classList.contains('state-dot')) {
-    const active = getPrimaryItem();
-    if (active) {
-      userCollapsed = false;
-      render();
-    }
-  }
 });
 
 btnCollapse.addEventListener('click', (e) => {
@@ -131,19 +116,15 @@ function render() {
 
   if (attentionCount === 0) userCollapsed = false; // collapsing only applies to the cards it hid
 
-  const ledClass = getLedClass(primary);
-  dotLed.className = `status-led ${ledClass}`;
-  compactLed.className = `status-led ${ledClass}`;
+  dotLed.className = `status-led ${getLedClass(primary)}`;
   notchEl.classList.toggle('has-attention', attentionCount > 0);
 
-  // Determine layout mode
+  // A dot, unless an AI needs the user or the mouse is over it
   let mode = 'state-dot';
   if (primary && !userCollapsed && (pendingCount > 0 || primary.state === 'needs_input')) {
     mode = 'state-expanded';
   } else if (primary && isHovered) {
     mode = 'state-list';
-  } else if (primary && (primary.state === 'working' || primary.state === 'completed' || userCollapsed)) {
-    mode = 'state-compact';
   } else if (isHovered) {
     mode = 'state-compact';
   }
@@ -152,28 +133,11 @@ function render() {
   notchEl.classList.add(mode);
 
   if (!primary) {
-    compactSource.textContent = 'AI Notch';
-    compactText.textContent = 'Listening for AIs...';
-    compactBadge.classList.add('hidden');
     actionsKey = '';
     return;
   }
 
   renderList();
-
-  // Compact view
-  compactSource.textContent = formatSourceName(primary);
-  compactText.textContent =
-    primary.state === 'needs_permission'
-      ? primary.command || primary.summary || 'Permission needed'
-      : primary.summary || (primary.state === 'working' ? 'Running...' : 'Ready');
-
-  if (attentionCount > 0) {
-    compactBadge.textContent = String(attentionCount);
-    compactBadge.classList.remove('hidden');
-  } else {
-    compactBadge.classList.add('hidden');
-  }
 
   // Expanded view
   expSource.textContent = formatSourceName(primary);

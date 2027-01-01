@@ -159,15 +159,6 @@ html, body {
   flex: 1;
 }
 
-.compact-badge {
-  font-size: 10px;
-  font-weight: 700;
-  background: rgba(245, 158, 11, 0.22);
-  color: #fbbf24;
-  padding: 1px 6px;
-  border-radius: 999px;
-}
-
 /* List */
 .ai-row {
   display: flex;

@@ -65,7 +65,7 @@ async function run() {
       .then((r) => (answer.decision = r.decision));
     return answer;
   };
-  const pillText = () => js("document.getElementById('compact-text').textContent");
+  const dotColor = () => js("document.getElementById('dot-led').className.replace('status-led ', '')");
   const result = {};
 
   const hovered = ask('hovered');
@@ -115,11 +115,11 @@ async function run() {
   hub.ingestEvent({ source: 'cursor', sessionId: 'busy', state: 'working', summary: 'busy' });
   hub.ingestEvent({ source: 'claude', sessionId: 'done', state: 'completed', summary: 'done' });
   await sleep(100);
-  result.pillWhenJustDone = await pillText();
+  result.dotWhenJustDone = await dotColor();
   hub.sessions.get('done').updatedAt -= 7500;
   hub.emitSnapshot();
   await sleep(800);
-  result.pillAfterNotice = await pillText();
+  result.dotAfterNotice = await dotColor();
 
   // The list: opens on hover, most urgent first, each row opens its own AI.
   hub.clearAll();
@@ -162,6 +162,12 @@ async function run() {
   await click(await center('#btn-collapse'));
   await sleep(500);
   result.modeCollapsed = await mode();
+  const away = { x: 5, y: 400 };
+  await mouse('mouseMoved', away);
+  await sleep(500);
+  result.collapsedAway = [await mode(), await dotColor()];
+  await mouse('mouseMoved', { x: 220, y: 18 });
+  await sleep(500);
   result.urgentFirst = (await rows()).slice(0, 2).every((r) => r.endsWith('Needs you'));
   const p1Row = (await rows()).findIndex((r) => r.includes('|p1|')) + 1;
   const p2Row = (await rows()).findIndex((r) => r.includes('|p2|')) + 1;
