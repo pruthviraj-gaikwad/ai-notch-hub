@@ -76,6 +76,12 @@ function createTray() {
   updateTray();
 }
 
+const startWatchingChat = () =>
+  watchDesktopChat(
+    (event) => hub.ingestEvent(event),
+    (hostSession) => hub.setViewing(hostSession)
+  );
+
 /** Stopped: no dot, no cards, no chat checks. Only the tray icon stays, to start it again. */
 function setStopped(stopped) {
   hub.setPaused(stopped);
@@ -84,7 +90,7 @@ function setStopped(stopped) {
   if (stopped) {
     mainWindow.hide();
   } else {
-    stopWatchingChat = watchDesktopChat((event) => hub.ingestEvent(event));
+    stopWatchingChat = startWatchingChat();
     mainWindow.showInactive();
   }
   updateTray();
@@ -204,7 +210,7 @@ app.whenReady().then(async () => {
   createNotchWindow();
   createTray();
   registerIpc();
-  stopWatchingChat = watchDesktopChat((event) => hub.ingestEvent(event));
+  stopWatchingChat = startWatchingChat();
 
   hub.on('state', (snapshot) => {
     if (mainWindow && !mainWindow.isDestroyed()) {

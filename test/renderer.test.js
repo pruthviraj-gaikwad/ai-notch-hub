@@ -56,3 +56,16 @@ test('cards come before the list, and a row opens its own card', () => {
   assert.equal(ui.cardFromRow, 'p2');
   assert.deepEqual(ui.answeredFromRow, ['pending', 'allow', true]);
 });
+
+test('a question from the session in front of the user only turns the dot orange', () => {
+  assert.deepEqual(ui.inSight, [
+    'state-dot attention',
+    'state-expanded attention', // hovering opens it
+    'state-dot attention',
+    'state-expanded attention', // the user switched away
+    'state-expanded attention', // another session asks
+    'other'
+  ]);
+  // Opening by itself, the card ignores clicks for a moment.
+  assert.deepEqual(ui.permissionInSight, ['state-dot attention', 'state-expanded', true]);
+});

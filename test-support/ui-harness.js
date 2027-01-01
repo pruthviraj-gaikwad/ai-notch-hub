@@ -189,6 +189,38 @@ async function run() {
   await sleep(150);
   result.answeredFromRow = [p1.decision, p2.decision, p1Row > 0];
 
+  // While the user looks at the asking session, only the dot changes.
+  hub.clearAll();
+  await mouse('mouseMoved', away);
+  await sleep(400);
+  hub.setViewing('local_1');
+  const question = (id, hostSession) =>
+    hub.ingestEvent({ source: 'claude', sessionId: id, state: 'needs_input', command: id, meta: { hostSession } });
+  const looks = async () => {
+    await sleep(100);
+    return [await mode(), await dotColor()].join(' ');
+  };
+  const command = () => js("document.getElementById('exp-command').textContent");
+  question('seen', 'local_1');
+  result.inSight = [await looks()];
+  await mouse('mouseMoved', { x: 220, y: 18 });
+  result.inSight.push(await looks());
+  await mouse('mouseMoved', away);
+  result.inSight.push(await looks());
+  hub.setViewing(null);
+  result.inSight.push(await looks());
+  hub.setViewing('local_1');
+  question('other', 'local_2');
+  result.inSight.push(await looks(), await command());
+
+  hub.clearAll();
+  hub.requestPermission({ source: 'claude', sessionId: 'perm', prompt: { command: 'perm' }, meta: { hostSession: 'local_1' } });
+  result.permissionInSight = [await looks()];
+  await sleep(900);
+  hub.setViewing(null);
+  await sleep(100);
+  result.permissionInSight.push(await mode(), await js("document.querySelector('.btn-approve').disabled"));
+
   console.log(`RESULT ${JSON.stringify(result)}`);
   app.exit(0);
 }

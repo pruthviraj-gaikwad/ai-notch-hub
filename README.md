@@ -20,7 +20,7 @@ Right-click the Notch's tray icon and tick **Start with Windows**. It adds one s
 Turn it on from a Notch you started yourself in a normal terminal: an entry made by a Notch running inside the Claude app may not be seen by Windows.
 
 ### The dot
-The Notch stays a small dot: green while an AI is working, blue when one has finished, grey when nothing is going on. It opens by itself only when an AI needs your answer; if you collapse that card, the dot turns orange until you answer.
+The Notch stays a small dot: green while an AI is working, blue when one has finished, grey when nothing is going on. It opens by itself only when an AI needs your answer; if you collapse that card, the dot turns orange until you answer. The same happens while you are looking at the Claude Code session that asks, in the Claude desktop app: no card, only an orange dot. Switch away without answering and the card opens.
 
 ### List of AIs
 Hover over the Notch to see every connected AI and whether it needs you, is working or has finished. Click a row to open its window or tab, or **×** to remove it from the list. Cards that need an answer come first; collapse one to get to the list. Finished AIs leave the list 5 minutes after they finish, and silent ones after an hour.

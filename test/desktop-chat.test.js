@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ChatTracker, watchDesktopChat } from '../src/desktop-chat.js';
+import { ChatTracker, viewedSession, watchDesktopChat } from '../src/desktop-chat.js';
 
 /** Each check is [chat, answering]; returns the reported states. */
 function track(...checks) {
@@ -22,8 +22,18 @@ test('leaving a chat mid-answer never claims it finished', () => {
   assert.deepEqual(track([null], ['a'], ['b']), []);
 });
 
+test('the viewed session needs the Claude window in front', () => {
+  const page = { front: true, pageSeen: true, session: 'local_1' };
+  assert.equal(viewedSession(page), 'local_1');
+  assert.equal(viewedSession({ ...page, session: null }), null, 'another page, such as a chat');
+  assert.equal(viewedSession({ ...page, front: false }), null);
+  assert.equal(viewedSession({ front: true, pageSeen: false, session: null }), undefined, 'unreadable: keep the last answer');
+});
+
 test('the watcher starts and stops', { skip: process.platform !== 'win32' }, async () => {
-  const stop = watchDesktopChat(() => {});
+  const views = [];
+  const stop = watchDesktopChat(() => {}, (session) => views.push(session));
   await new Promise((r) => setTimeout(r, 1500));
   stop();
+  assert.equal(views.at(-1), null);
 });

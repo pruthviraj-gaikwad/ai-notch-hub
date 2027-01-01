@@ -54,17 +54,22 @@ btnCollapse.addEventListener('click', (e) => {
 });
 
 function getPrimaryItem() {
-  if (currentState.pending.length > 0) {
-    return currentState.pending.find((p) => p.sessionId === chosenSessionId) || currentState.pending[0];
-  }
-  const { sessions } = currentState;
+  const { pending, sessions } = currentState;
+  const waiting = [...pending, ...sessions.filter((s) => s.state === 'needs_input')];
   return (
-    sessions.find((s) => s.state === 'needs_input') ||
+    pending.find((p) => p.sessionId === chosenSessionId) ||
+    waiting.find((item) => !isInSight(item)) ||
+    waiting[0] ||
     sessions.find((s) => noticeTimeLeft(s) > 0) ||
     sessions.find((s) => s.state === 'working') ||
     sessions[0] ||
     null
   );
+}
+
+/** True if the user has the very session open that is asking, so a card would only repeat it. */
+function isInSight(item) {
+  return Boolean(item.meta?.hostSession) && item.meta.hostSession === currentState.viewing;
 }
 
 function noticeTimeLeft(session) {
@@ -122,7 +127,8 @@ function render() {
 
   // A dot, unless an AI needs the user or the mouse is over it
   let mode = 'state-dot';
-  if (primary && !userCollapsed && (pendingCount > 0 || primary.state === 'needs_input')) {
+  const needsUser = pendingCount > 0 || primary?.state === 'needs_input';
+  if (primary && !userCollapsed && needsUser && (isHovered || !isInSight(primary))) {
     mode = 'state-expanded';
   } else if (primary && isHovered) {
     mode = 'state-list';
@@ -130,6 +136,8 @@ function render() {
     mode = 'state-compact';
   }
 
+  // A card that opens by itself must not catch a click meant for something else.
+  if (mode === 'state-expanded' && !notchEl.classList.contains(mode)) actionsKey = '';
   notchEl.classList.remove('state-dot', 'state-compact', 'state-list', 'state-expanded');
   notchEl.classList.add(mode);
 

@@ -25,6 +25,7 @@ export class EventHub extends EventEmitter {
     this.pendingPermissions = new Map(); // requestId -> { item, resolve, timer }
     this.wsClients = new Set();
     this.paused = false;
+    this.viewing = null; // Claude desktop session the user is looking at
     this.server = null;
     this.wss = null;
   }
@@ -104,6 +105,7 @@ export class EventHub extends EventEmitter {
     return {
       pending,
       sessions,
+      viewing: this.viewing,
       updatedAt: now
     };
   }
@@ -154,6 +156,12 @@ export class EventHub extends EventEmitter {
     this.sessions.set(sessionId, record);
     this.emitSnapshot();
     return { ok: true, session: record };
+  }
+
+  setViewing(hostSession) {
+    if (hostSession === this.viewing) return;
+    this.viewing = hostSession;
+    this.emitSnapshot();
   }
 
   /** While paused nobody sees a card, so requests go straight back to the AI's own prompt. */

@@ -1,7 +1,8 @@
 /**
- * Shows chats of the Claude desktop app, which has no hooks or API for them.
- * Windows UI Automation (made for screen readers) tells whether a chat is open and whether
- * its "Stop response" button is present. Nothing else is read from the window.
+ * Watches the Claude desktop app through Windows UI Automation (made for screen readers):
+ * - chats, which have no hooks or API: is one open, and is its "Stop response" button present?
+ * - which Claude Code session is in front of the user, so its questions need no card.
+ * Only the page address and that button are read from the window.
  */
 import { spawn } from 'node:child_process';
 import readline from 'node:readline';
@@ -20,6 +21,7 @@ const SESSION = {
 // Prints one JSON line per check. Exits with the Notch, even if that is killed.
 const PS_SCRIPT = `
 $ErrorActionPreference = 'Stop'
+Add-Type -Namespace Notch -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $element = [Windows.Automation.AutomationElement]
 $all = [Windows.Automation.TreeScope]::Descendants
@@ -30,21 +32,34 @@ $isStop = New-Object Windows.Automation.AndCondition(
 while (Get-Process -Id $env:NOTCH_PID -ErrorAction SilentlyContinue) {
   $chat = $null
   $answering = $false
-  $windows = @(Get-Process claude -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 })
-  foreach ($process in $windows) {
+  $session = $null
+  $pageSeen = $false
+  $claude = @(Get-Process claude -ErrorAction SilentlyContinue)
+  $frontWindow = [Notch.Win]::GetForegroundWindow()
+  $frontId = 0
+  [void][Notch.Win]::GetWindowThreadProcessId($frontWindow, [ref]$frontId)
+  $front = $claude.Id -contains $frontId
+  $windows = @($claude.MainWindowHandle | Where-Object { $_ -and $_ -ne 0 })
+  if ($front -and $windows -notcontains $frontWindow) { $windows += $frontWindow }
+  foreach ($handle in $windows) {
     try {
-      $window = $element::FromHandle($process.MainWindowHandle)
+      $window = $element::FromHandle($handle)
       foreach ($page in $window.FindAll($all, $isPage)) {
         $pattern = $null
         if (-not $page.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) { continue }
-        if ($pattern.Current.Value -match '^https://claude\\.ai/(new|chat/[\\w-]+)') {
+        $address = $pattern.Current.Value
+        if ($front -and $handle -eq $frontWindow -and $address -match '^https://claude\\.ai/') {
+          $pageSeen = $true
+          if ($address -match '/(local_[\\w-]+)') { $session = $Matches[1] }
+        }
+        if ($address -match '^https://claude\\.ai/(new|chat/[\\w-]+)') {
           $chat = $Matches[1]
           $answering = $null -ne $window.FindFirst($all, $isStop)
         }
       }
     } catch { }
   }
-  [Console]::Out.WriteLine((@{ chat = $chat; answering = $answering } | ConvertTo-Json -Compress))
+  [Console]::Out.WriteLine((@{ chat = $chat; answering = $answering; front = $front; pageSeen = $pageSeen; session = $session } | ConvertTo-Json -Compress))
   if ($windows.Count) { Start-Sleep -Milliseconds 1500 } else { Start-Sleep -Seconds 10 }
 }
 `;
@@ -84,8 +99,17 @@ export class ChatTracker {
   }
 }
 
-/** Starts watching; returns a function that stops it. */
-export function watchDesktopChat(report) {
+/** The session in front of the user, null if none, or undefined if this check could not tell. */
+export function viewedSession({ front, pageSeen, session }) {
+  if (!front) return null;
+  return pageSeen ? session : undefined;
+}
+
+/**
+ * Starts watching; returns a function that stops it. `onView` gets the id of the Claude Code
+ * session the user is looking at, or null.
+ */
+export function watchDesktopChat(report, onView = () => {}) {
   if (process.platform !== 'win32') return () => {};
   const tracker = new ChatTracker(report);
   let child = null;
@@ -99,7 +123,10 @@ export function watchDesktopChat(report) {
     );
     readline.createInterface({ input: child.stdout }).on('line', (line) => {
       try {
-        tracker.check(JSON.parse(line));
+        const result = JSON.parse(line);
+        tracker.check(result);
+        const session = viewedSession(result);
+        if (session !== undefined) onView(session);
       } catch {
         // Not a check result
       }
@@ -107,6 +134,7 @@ export function watchDesktopChat(report) {
     child.on('error', () => {}); // 'close' follows
     child.on('close', () => {
       tracker.lostSight();
+      onView(null);
       restart = setTimeout(start, RESTART_MS);
     });
   };
@@ -117,5 +145,6 @@ export function watchDesktopChat(report) {
     clearTimeout(restart);
     child.kill();
     tracker.lostSight();
+    onView(null);
   };
 }

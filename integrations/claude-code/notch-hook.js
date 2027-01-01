@@ -95,8 +95,12 @@ async function main() {
   const eventName = input.hook_event_name || '';
   const sessionId = `claude:${input.session_id || 'default'}`;
   const title = input.cwd ? path.basename(input.cwd) : 'Claude Code';
-  // The desktop app's window is named after the session, not the project folder.
-  const meta = process.env.CLAUDE_CODE_ENTRYPOINT === 'claude-desktop' ? { processName: 'claude' } : {};
+  // The desktop app's window is named after the session, not the project folder. hostSession is
+  // the app's own id, which lets the Notch know when the user is already looking at this session.
+  const meta =
+    process.env.CLAUDE_CODE_ENTRYPOINT === 'claude-desktop'
+      ? { processName: 'claude', hostSession: process.env.CLAUDE_CODE_HOST_SESSION_ID }
+      : {};
 
   if (eventName === 'PreToolUse' && input.tool_name === NEXT_STEP_TOOL) {
     const event = describeNextStep(input.tool_input);
