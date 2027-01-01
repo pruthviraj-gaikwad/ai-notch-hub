@@ -50,6 +50,9 @@ Claude's questions and plans, and the desktop app's next-step box when it asks f
    If you loaded an older copy, remove it and load it again so it gets the new fixed ID.
 4. Open ChatGPT or Gemini — when it generates in a background tab or asks for confirmation, the Notch updates and lets you click **Open Tab** to jump straight to that tab.
 
+### Claude desktop chat
+Works without setup. While a chat is open in the Claude desktop app, the Notch shows **Claude Chat** as working or finished. It looks for the app's "Stop response" button through Windows accessibility and never reads messages. Limits: English app only, status only, and if you leave the chat before the answer ends its row is removed.
+
 ### 3. Antigravity
 ```powershell
 node integrations/antigravity/install.js

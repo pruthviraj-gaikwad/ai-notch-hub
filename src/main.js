@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { EventHub, DEFAULT_PORT } from './hub.js';
+import { watchDesktopChat } from './desktop-chat.js';
 import { focusWindow } from './focus.js';
 import { setStartWithWindows, startsWithWindows } from './startup.js';
 import { loadOrCreateToken } from './token.js';
@@ -18,6 +19,7 @@ const WM_ACTIVATEAPP = 0x001c;
 
 let mainWindow = null;
 let tray = null;
+let stopWatchingChat = () => {};
 const hub = new EventHub(DEFAULT_PORT, loadOrCreateToken());
 
 function createNotchWindow() {
@@ -178,6 +180,7 @@ app.whenReady().then(async () => {
   createNotchWindow();
   createTray();
   registerIpc();
+  stopWatchingChat = watchDesktopChat((event) => hub.ingestEvent(event));
 
   hub.on('state', (snapshot) => {
     if (mainWindow && !mainWindow.isDestroyed()) {
@@ -193,6 +196,7 @@ app.whenReady().then(async () => {
 });
 
 app.on('before-quit', () => {
+  stopWatchingChat();
   hub.stop();
 });
 

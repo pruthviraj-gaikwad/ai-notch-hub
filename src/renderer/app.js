@@ -95,6 +95,7 @@ function formatSourceName(item) {
     return 'Chrome AI';
   }
   if (item.source === 'claude') return 'Claude Code';
+  if (item.source === 'claude-desktop') return 'Claude Chat';
   return item.source.charAt(0).toUpperCase() + item.source.slice(1);
 }
 
