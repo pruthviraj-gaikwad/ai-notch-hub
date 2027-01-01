@@ -9,7 +9,7 @@ import path from 'node:path';
 import { TOKEN_HEADER, readToken } from '../../src/token.js';
 
 const HUB_HOST = '127.0.0.1';
-const HUB_PORT = 47821;
+const HUB_PORT = process.env.AI_NOTCH_PORT || 47821;
 
 function postJson(endpoint, payload, timeoutMs = 1500) {
   return new Promise((resolve, reject) => {
@@ -48,6 +48,16 @@ function postJson(endpoint, payload, timeoutMs = 1500) {
   });
 }
 
+/** What to show for a prompt the Notch cannot answer itself, or null for any other tool. */
+function describeQuestion({ tool_name: toolName, tool_input: toolInput }) {
+  if (toolName === 'ExitPlanMode') return { summary: 'Claude wants your OK on a plan' };
+  if (toolName !== 'AskUserQuestion') return null;
+  const command = (toolInput?.questions || [])
+    .map(({ question, options = [] }) => [question, ...options.map((o) => `• ${o.label}`)].join('\n'))
+    .join('\n\n');
+  return { summary: 'Claude has a question for you', command };
+}
+
 async function main() {
   const chunks = [];
   for await (const chunk of process.stdin) {
@@ -68,6 +78,18 @@ async function main() {
   const title = input.cwd ? path.basename(input.cwd) : 'Claude Code';
   // The desktop app's window is named after the session, not the project folder.
   const meta = process.env.CLAUDE_CODE_ENTRYPOINT === 'claude-desktop' ? { processName: 'claude' } : {};
+
+  // Questions are shown when asked; once answered (or dismissed) Claude is working again.
+  if (eventName === 'PreToolUse' || eventName === 'PostToolUse' || eventName === 'PostToolUseFailure') {
+    const question = describeQuestion(input);
+    if (!question) return;
+    const event =
+      eventName === 'PreToolUse'
+        ? { state: 'needs_input', ...question }
+        : { state: 'working', summary: 'Claude is working...' };
+    await postJson('/event', { source: 'claude', sessionId, title, meta, ...event }).catch(() => {});
+    return;
+  }
 
   if (eventName === 'UserPromptSubmit') {
     await postJson('/event', {
@@ -94,6 +116,8 @@ async function main() {
   }
 
   if (eventName === 'Notification') {
+    // Claude's reminder would replace the question already shown, or bring back a dismissed one.
+    if (/AskUserQuestion|ExitPlanMode/.test(input.message || '')) return;
     await postJson('/event', {
       source: 'claude',
       sessionId,

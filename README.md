@@ -30,8 +30,10 @@ npm run test:sim
 ### 1. Claude Code (Approve / Deny `git` & Shell Commands)
 Copy the hook config from `integrations/claude-code/settings.example.json` into your `~/.claude/settings.json` (merging with any existing hooks).
 - `PermissionRequest` shows **Approve / Deny / Focus** in the Notch only when Claude Code would ask you anyway (shell commands, file edits, web fetches). Anything your permission rules already allow runs without a card.
-- If you copied an older version of this config, remove its `PreToolUse` entry.
+- If you copied an older version of this config, replace its `PreToolUse` entry with the new one.
 - If AI Notch isn't running, the hook fails open and falls back to Claude Code's normal terminal prompt.
+
+Claude's questions and plans appear on the Notch too, with a button that takes you to Claude to answer them there.
 
 ### 2. Chrome Browser (ChatGPT, Gemini, Claude.ai)
 1. Open `chrome://extensions` in Chrome.
