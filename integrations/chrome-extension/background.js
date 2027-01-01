@@ -1,6 +1,12 @@
 const WS_URL = 'ws://127.0.0.1:47821';
+// Chrome stops an idle extension after 30s, closing the socket. Calling an extension API
+// resets that timer; socket traffic alone does not in every Chromium version.
+const KEEPALIVE_MS = 20000;
 let socket = null;
 let reconnectTimer = null;
+let keepaliveTimer = null;
+// Latest unsent event per tab, held until the socket is open.
+const unsent = new Map();
 
 function connect() {
   if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
@@ -19,6 +25,13 @@ function connect() {
       clearTimeout(reconnectTimer);
       reconnectTimer = null;
     }
+    clearInterval(keepaliveTimer);
+    keepaliveTimer = setInterval(() => {
+      if (socket?.readyState !== WebSocket.OPEN) return;
+      socket.send(JSON.stringify({ type: 'ping' }));
+      chrome.runtime.getPlatformInfo();
+    }, KEEPALIVE_MS);
+    flush();
   };
 
   socket.onmessage = async (event) => {
@@ -37,6 +50,7 @@ function connect() {
 
   socket.onclose = () => {
     socket = null;
+    clearInterval(keepaliveTimer);
     scheduleReconnect();
   };
 
@@ -56,10 +70,17 @@ function scheduleReconnect() {
 }
 
 function sendEvent(payload) {
+  unsent.set(payload.sessionId, payload);
   connect();
-  if (socket && socket.readyState === WebSocket.OPEN) {
+  flush();
+}
+
+function flush() {
+  if (socket?.readyState !== WebSocket.OPEN) return;
+  for (const payload of unsent.values()) {
     socket.send(JSON.stringify({ type: 'event', payload }));
   }
+  unsent.clear();
 }
 
 chrome.runtime.onMessage.addListener((message, sender) => {
