@@ -72,9 +72,9 @@ export class EventHub extends EventEmitter {
 
   getSnapshot() {
     const now = Date.now();
-    // Prune stale working/completed sessions older than 10 minutes
+    // Long tasks can be silent for a while, so only finished sessions expire quickly.
     for (const [id, sess] of this.sessions) {
-      if (sess.state !== 'needs_permission' && now - sess.updatedAt > 10 * 60 * 1000) {
+      if (sess.state !== 'needs_permission' && now - sess.updatedAt > (sess.state === 'completed' ? 10 : 60) * 60 * 1000) {
         this.sessions.delete(id);
       }
     }

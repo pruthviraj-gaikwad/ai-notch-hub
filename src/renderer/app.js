@@ -5,6 +5,8 @@ const compactSource = document.getElementById('compact-source');
 const compactText = document.getElementById('compact-text');
 const compactBadge = document.getElementById('compact-badge');
 
+const listView = document.getElementById('list-view');
+
 const expSource = document.getElementById('exp-source');
 const expTitle = document.getElementById('exp-title');
 const expQueue = document.getElementById('exp-queue');
@@ -19,11 +21,20 @@ const COMPLETED_NOTICE_MS = 8000;
 // Longer than a double-click, so its second click cannot answer the next card.
 const ANSWER_GUARD_MS = 700;
 
+const STATES = {
+  needs_permission: { order: 0, label: 'Needs you' },
+  needs_input: { order: 0, label: 'Needs you' },
+  working: { order: 1, label: 'Working' },
+  completed: { order: 2, label: 'Finished' }
+};
+
 let currentState = { pending: [], sessions: [] };
 let shownItem = null;
 let actionsKey = '';
 let noticeTimer = null;
 let userCollapsed = false;
+let chosenSessionId = null; // permission card picked from the list
+const listRows = new Map(); // session id -> row element
 let isHovered = false;
 
 // Keep transparent region click-through; only capture mouse over the notch itself
@@ -31,6 +42,7 @@ notchEl.addEventListener('mouseenter', () => {
   isHovered = true;
   window.notchAPI.setInteractive(true);
   render();
+  refreshState(); // drops sessions that expired since the last event
 });
 
 notchEl.addEventListener('mouseleave', () => {
@@ -58,7 +70,7 @@ btnCollapse.addEventListener('click', (e) => {
 
 function getPrimaryItem() {
   if (currentState.pending.length > 0) {
-    return currentState.pending[0];
+    return currentState.pending.find((p) => p.sessionId === chosenSessionId) || currentState.pending[0];
   }
   const { sessions } = currentState;
   return (
@@ -97,6 +109,7 @@ function formatSourceName(item) {
     if (t.includes('claude')) return 'Claude Web';
     return 'Chrome AI';
   }
+  if (item.source === 'claude') return 'Claude Code';
   return item.source.charAt(0).toUpperCase() + item.source.slice(1);
 }
 
@@ -116,6 +129,8 @@ function render() {
     pendingCount +
     currentState.sessions.filter((s) => s.state === 'needs_input').length;
 
+  if (attentionCount === 0) userCollapsed = false; // collapsing only applies to the cards it hid
+
   const ledClass = getLedClass(primary);
   dotLed.className = `status-led ${ledClass}`;
   compactLed.className = `status-led ${ledClass}`;
@@ -125,13 +140,15 @@ function render() {
   let mode = 'state-dot';
   if (primary && !userCollapsed && (pendingCount > 0 || primary.state === 'needs_input')) {
     mode = 'state-expanded';
-  } else if (primary && (isHovered || primary.state === 'working' || primary.state === 'completed' || userCollapsed)) {
+  } else if (primary && isHovered) {
+    mode = 'state-list';
+  } else if (primary && (primary.state === 'working' || primary.state === 'completed' || userCollapsed)) {
     mode = 'state-compact';
   } else if (isHovered) {
     mode = 'state-compact';
   }
 
-  notchEl.classList.remove('state-dot', 'state-compact', 'state-expanded');
+  notchEl.classList.remove('state-dot', 'state-compact', 'state-list', 'state-expanded');
   notchEl.classList.add(mode);
 
   if (!primary) {
@@ -141,6 +158,8 @@ function render() {
     actionsKey = '';
     return;
   }
+
+  renderList();
 
   // Compact view
   compactSource.textContent = formatSourceName(primary);
@@ -182,6 +201,76 @@ function render() {
   updateMoreHint();
 
   renderActions(primary);
+}
+
+function renderList() {
+  const sessions = [...currentState.sessions].sort(
+    // By name, not by latest update, so rows do not swap places under the cursor.
+    (a, b) =>
+      (STATES[a.state]?.order ?? 1) - (STATES[b.state]?.order ?? 1) ||
+      `${formatSourceName(a)} ${a.title} ${a.id}`.localeCompare(`${formatSourceName(b)} ${b.title} ${b.id}`)
+  );
+  for (const [id, row] of listRows) {
+    if (sessions.some((s) => s.id === id)) continue;
+    row.remove();
+    listRows.delete(id);
+  }
+  sessions.forEach((session, index) => {
+    // Rows are reused: replacing one under the cursor would swallow the click.
+    if (!listRows.has(session.id)) listRows.set(session.id, createRow(session.id));
+    const row = listRows.get(session.id);
+    updateRow(row, session);
+    if (listView.children[index] !== row) listView.insertBefore(row, listView.children[index] || null);
+  });
+}
+
+function createRow(id) {
+  const row = document.createElement('div');
+  row.className = 'ai-row';
+  row.setAttribute('role', 'listitem');
+
+  const open = document.createElement('button');
+  open.className = 'ai-open';
+  for (const name of ['status-led', 'ai-name', 'ai-title', 'ai-state']) {
+    const part = document.createElement('span');
+    part.className = name;
+    open.append(part);
+  }
+  open.onclick = () => openSession(id);
+
+  const remove = document.createElement('button');
+  remove.className = 'ai-remove';
+  remove.textContent = '×';
+  remove.title = 'Remove from list';
+  remove.onclick = () => window.notchAPI.dismissSession(id);
+
+  row.append(open, remove);
+  return row;
+}
+
+function updateRow(row, session) {
+  const name = formatSourceName(session);
+  const [led, nameEl, titleEl, stateEl] = row.firstChild.children;
+  led.className = `status-led ${getLedClass(session)}`;
+  nameEl.textContent = name;
+  titleEl.textContent = session.source === 'chrome' && session.title === name ? 'Chrome' : session.title;
+  stateEl.textContent = STATES[session.state]?.label || 'Working';
+  row.dataset.state = session.state;
+  // Removing a waiting request would leave its caller without a visible card.
+  row.lastChild.classList.toggle('hidden', session.state === 'needs_permission');
+}
+
+function openSession(id) {
+  const session = currentState.sessions.find((s) => s.id === id);
+  if (!session) return;
+  if (session.state === 'needs_permission') {
+    chosenSessionId = id;
+    userCollapsed = false;
+    render();
+    return;
+  }
+  window.notchAPI.focusItem(session);
+  if (session.state === 'needs_input') window.notchAPI.dismissSession(id);
 }
 
 function renderActions(item) {
@@ -236,10 +325,14 @@ function renderActions(item) {
   }
 }
 
-window.notchAPI.getInitialState().then((state) => {
-  currentState = state;
-  render();
-});
+function refreshState() {
+  window.notchAPI.getInitialState().then((state) => {
+    if (state.updatedAt < (currentState.updatedAt || 0)) return; // an event arrived meanwhile
+    currentState = state;
+    render();
+  });
+}
+refreshState();
 
 window.notchAPI.onStateUpdate((state) => {
   const prevPending = currentState.pending.length;

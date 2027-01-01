@@ -17,6 +17,9 @@ async function run() {
   const hub = new EventHub(0, 'test');
   ipcMain.handle('notch:get-state', () => hub.getSnapshot());
   ipcMain.on('notch:set-interactive', () => {});
+  const focused = [];
+  ipcMain.on('notch:focus-item', (_e, item) => focused.push(item.id));
+  ipcMain.on('notch:dismiss-session', (_e, id) => hub.dismissSession(id));
   ipcMain.on('notch:respond-permission', (_e, { requestId, decision }) =>
     hub.resolvePermission(requestId, decision)
   );
@@ -98,7 +101,8 @@ async function run() {
   await js(`(async () => {
     const frame = () => new Promise(requestAnimationFrame);
     await frame();
-    await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})));
+    const opening = document.getAnimations().filter((a) => a instanceof CSSTransition);
+    await Promise.all(opening.map((a) => a.finished.catch(() => {})));
     await frame();
     await frame();
   })()`);
@@ -116,6 +120,57 @@ async function run() {
   hub.emitSnapshot();
   await sleep(800);
   result.pillAfterNotice = await pillText();
+
+  // The list: opens on hover, most urgent first, each row opens its own AI.
+  hub.clearAll();
+  await mouse('mouseMoved', { x: 5, y: 400 });
+  const add = (source, id, state, title) => hub.ingestEvent({ source, sessionId: id, state, title });
+  add('antigravity', 'agy', 'completed', 'reactNode');
+  add('claude', 'cc', 'working', 'notch for ai');
+  add('chrome', 'gpt', 'working', 'ChatGPT');
+  await sleep(400);
+  const mode = () => js("document.getElementById('notch').className.match(/state-\\w+/g).join(' ')");
+  const rows = () =>
+    js("[...document.querySelectorAll('.ai-open')].map((r) => [...r.children].slice(1).map((c) => c.textContent).join('|'))");
+  const center = (selector) =>
+    js(`(() => {
+      const r = document.querySelector('${selector}').getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    })()`);
+  result.modeBeforeHover = await mode();
+  await mouse('mouseMoved', { x: 220, y: 20 });
+  await sleep(500);
+  result.modeOnHover = await mode();
+  result.rows = await rows();
+  if (process.env.NOTCH_SHOT) {
+    fs.writeFileSync(process.env.NOTCH_SHOT, (await win.webContents.capturePage()).toPNG());
+  }
+  const gptOrCc = await center('.ai-row:nth-child(2) .ai-open');
+  await mouse('mouseMoved', gptOrCc);
+  await click(gptOrCc, () => add('claude', 'cc', 'working', 'notch for ai')); // update mid-click
+  await sleep(150);
+  result.focused = [...focused];
+  await click(await center('.ai-row:nth-child(3) .ai-remove'));
+  await sleep(150);
+  result.rowsAfterRemove = await rows();
+
+  // A card replaces the list; collapsing it gives the list back, and its row reopens the card.
+  const p1 = ask('p1');
+  const p2 = ask('p2');
+  await sleep(900);
+  result.modeWithCard = await mode();
+  await click(await center('#btn-collapse'));
+  await sleep(500);
+  result.modeCollapsed = await mode();
+  result.urgentFirst = (await rows()).slice(0, 2).every((r) => r.endsWith('Needs you'));
+  const p1Row = (await rows()).findIndex((r) => r.includes('|p1|')) + 1;
+  const p2Row = (await rows()).findIndex((r) => r.includes('|p2|')) + 1;
+  await click(await center(`.ai-row:nth-child(${p2Row}) .ai-open`));
+  await sleep(900);
+  result.cardFromRow = await js("document.getElementById('exp-command').textContent");
+  await click(await hoverApprove());
+  await sleep(150);
+  result.answeredFromRow = [p1.decision, p2.decision, p1Row > 0];
 
   console.log(`RESULT ${JSON.stringify(result)}`);
   app.exit(0);

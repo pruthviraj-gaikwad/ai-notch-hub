@@ -141,3 +141,12 @@ test('window titles are never executed', { skip: process.platform !== 'win32' },
     fs.rmSync(dir, { recursive: true });
   }
 });
+
+test('a long silent task stays listed, a finished one expires', () => {
+  const local = new EventHub(0, 'x');
+  for (const state of ['working', 'completed']) {
+    local.ingestEvent({ source: 'claude', sessionId: state, state });
+    local.sessions.get(state).updatedAt -= 30 * 60 * 1000;
+  }
+  assert.deepEqual(local.getSnapshot().sessions.map((s) => s.id), ['working']);
+});
