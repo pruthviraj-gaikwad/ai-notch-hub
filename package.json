@@ -1,0 +1,17 @@
+{
+  "name": "ai-notch",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Dynamic Island / Notch notification & approval overlay for Claude, Antigravity, Cursor, and Chrome AI tabs on Windows.",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "test:sim": "node scripts/simulate.js"
+  },
+  "dependencies": {
+    "electron": "^35.1.5",
+    "ws": "^8.18.1"
+  }
+}
+

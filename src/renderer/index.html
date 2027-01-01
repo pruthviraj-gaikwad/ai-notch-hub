@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Notch</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="root">
+    <div id="notch" class="notch state-dot" role="region" aria-label="AI Notch">
+      <!-- Idle / Dot View -->
+      <div class="dot-view" id="dot-view">
+        <span class="status-led" id="dot-led"></span>
+      </div>
+
+      <!-- Compact Pill View -->
+      <div class="compact-view" id="compact-view">
+        <span class="status-led" id="compact-led"></span>
+        <span class="compact-source" id="compact-source">AI Notch</span>
+        <span class="compact-text" id="compact-text">Idle</span>
+        <span class="compact-badge hidden" id="compact-badge">0</span>
+      </div>
+
+      <!-- Expanded Card View -->
+      <div class="expanded-view" id="expanded-view">
+        <div class="card-header">
+          <div class="source-group">
+            <span class="source-pill" id="exp-source">Claude</span>
+            <span class="project-title" id="exp-title">project</span>
+          </div>
+          <div class="header-right">
+            <span class="queue-pill hidden" id="exp-queue">1/1</span>
+            <button class="icon-btn" id="btn-collapse" title="Collapse">
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                <path d="M2.5 7.5L6 4L9.5 7.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <div class="summary-text" id="exp-summary">Waiting for your input</div>
+          <pre class="command-box hidden" id="exp-command"></pre>
+          <div class="more-hint hidden" id="exp-more">↓ Scroll to see the full command</div>
+        </div>
+
+        <div class="card-actions" id="exp-actions">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
+
