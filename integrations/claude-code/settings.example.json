@@ -43,7 +43,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "AskUserQuestion|ExitPlanMode",
+        "matcher": "AskUserQuestion|ExitPlanMode|mcp__ccd_turn__wrap_up",
         "hooks": [
           {
             "type": "command",

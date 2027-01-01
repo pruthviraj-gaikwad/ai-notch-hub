@@ -33,7 +33,7 @@ Copy the hook config from `integrations/claude-code/settings.example.json` into 
 - If you copied an older version of this config, replace its `PreToolUse` entry with the new one.
 - If AI Notch isn't running, the hook fails open and falls back to Claude Code's normal terminal prompt.
 
-Claude's questions and plans appear on the Notch too, with a button that takes you to Claude to answer them there.
+Claude's questions and plans, and the desktop app's next-step box when it asks for a decision, appear on the Notch too, with a button that takes you to Claude to answer them there.
 
 ### 2. Chrome Browser (ChatGPT, Gemini, Claude.ai)
 1. Open `chrome://extensions` in Chrome.

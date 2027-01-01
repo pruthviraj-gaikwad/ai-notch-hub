@@ -134,6 +134,10 @@ export class EventHub extends EventEmitter {
     }
 
     const existing = this.sessions.get(sessionId) || {};
+    if (existing.awaitingReply && (state === 'completed' || (state === 'needs_input' && !evt.command && !evt.awaitingReply))) {
+      // The turn ended with a question, so "finished" or a generic reminder must not replace it.
+      return { ok: true };
+    }
     const record = {
       id: sessionId,
       source,
@@ -142,6 +146,7 @@ export class EventHub extends EventEmitter {
       summary: evt.prompt?.summary || evt.summary || existing.summary || '',
       command: evt.prompt?.command || evt.command || '',
       meta: { ...(existing.meta || {}), ...(evt.meta || {}) },
+      awaitingReply: state === 'needs_input' && evt.awaitingReply === true,
       updatedAt: now
     };
 

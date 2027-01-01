@@ -48,6 +48,25 @@ function postJson(endpoint, payload, timeoutMs = 1500) {
   });
 }
 
+// The Claude desktop app's "next step" box, filled in just before a turn ends.
+const NEXT_STEP_TOOL = 'mcp__ccd_turn__wrap_up';
+
+/** The event for a next-step box; without a question in it nothing waits for the user. */
+function describeNextStep({ ask, steps, actions } = {}) {
+  if (!ask) return { state: 'working', summary: 'Claude is working...' };
+  const list = (value) => (Array.isArray(value) ? value : []);
+  const lines = [
+    ...list(steps).map((s) => (s.number ? `${s.number}. ${s.text}` : s.text)),
+    ...list(actions).map((a) => a.label || String(a.action || '').replaceAll('_', ' '))
+  ];
+  return {
+    state: 'needs_input',
+    awaitingReply: true,
+    summary: ask,
+    command: lines.filter(Boolean).map((line) => `• ${line}`).join('\n')
+  };
+}
+
 /** What to show for a prompt the Notch cannot answer itself, or null for any other tool. */
 function describeQuestion({ tool_name: toolName, tool_input: toolInput }) {
   if (toolName === 'ExitPlanMode') return { summary: 'Claude wants your OK on a plan' };
@@ -78,6 +97,12 @@ async function main() {
   const title = input.cwd ? path.basename(input.cwd) : 'Claude Code';
   // The desktop app's window is named after the session, not the project folder.
   const meta = process.env.CLAUDE_CODE_ENTRYPOINT === 'claude-desktop' ? { processName: 'claude' } : {};
+
+  if (eventName === 'PreToolUse' && input.tool_name === NEXT_STEP_TOOL) {
+    const event = describeNextStep(input.tool_input);
+    await postJson('/event', { source: 'claude', sessionId, title, meta, ...event }).catch(() => {});
+    return;
+  }
 
   // Questions are shown when asked; once answered (or dismissed) Claude is working again.
   if (eventName === 'PreToolUse' || eventName === 'PostToolUse' || eventName === 'PostToolUseFailure') {
