@@ -4,6 +4,12 @@
   "version": "0.1.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAhdEzjqJNL76J89+9aXBscVpnQ4t4KKpx1nJzcJoXLPaCs9RvsCsN1USQf0lpuAzJSA+Q4FtY9qpwnixZTIbbg3iCL+IyWtr8c73cDG8RAlsx1Cy2AWJqq9XKp+VqBMrfOyBWi8s94UFvqw1IpoETQoLebMbsZvPBzRZ/ApYooA9KlvKfSwnnH0NLyGkIuEzbJPbfnjcBz6qoxaPAyrHo3CHvqbBBdrm5u7wFsjNdY2zzL6v8/Q18jQGJVdlAxtefW66VA12/dGZKMFwdEsZs2rrkdC+fq7Ed7Wal7bwej1uetSM0BlsGncLHQKUH5uQnOPFSC+0n/+SXu2Ds9feq9wIDAQAB",
   "description": "Sends ChatGPT, Gemini, and Claude.ai status and input-needed events to AI Notch on Windows.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "permissions": ["tabs"],
   "host_permissions": [
     "https://chatgpt.com/*",
