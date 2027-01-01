@@ -28,8 +28,10 @@ async function run() {
     show: false,
     width: 440,
     height: 420,
-    webPreferences: { preload: path.join(src, 'preload.js'), sandbox: false, backgroundThrottling: false }
+    // A hidden window may draw only once a second; off-screen rendering keeps animations real-time.
+    webPreferences: { preload: path.join(src, 'preload.js'), sandbox: false, offscreen: true }
   });
+  win.webContents.setFrameRate(60);
   await win.loadFile(path.join(src, 'renderer', 'index.html'));
   hub.on('state', (s) => win.webContents.send('notch:state', s));
   win.webContents.debugger.attach();
@@ -44,6 +46,7 @@ async function run() {
       clickCount: type === 'mouseMoved' ? 0 : 1
     });
   const hoverApprove = async () => {
+    await settled();
     const point = await js(`(() => {
       const r = document.querySelector('.btn-approve').getBoundingClientRect();
       return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
@@ -64,6 +67,20 @@ async function run() {
       .requestPermission({ source: 'claude', sessionId: id, title: id, prompt: { requestId: id, command } })
       .then((r) => (answer.decision = r.decision));
     return answer;
+  };
+  /** Waits until the notch has finished changing size, so positions are final. */
+  const settled = () =>
+    js(`(async () => {
+      const frame = () => new Promise(requestAnimationFrame);
+      await frame();
+      const resizing = document.getAnimations().filter((a) => a instanceof CSSTransition);
+      await Promise.all(resizing.map((a) => a.finished.catch(() => {})));
+      await frame();
+      await frame();
+    })()`);
+  /** Waits up to 2 s; a slow PC must not look like a broken notch. */
+  const until = async (done) => {
+    for (let i = 0; i < 40 && !(await done()); i++) await sleep(50);
   };
   const dotColor = () => js("document.getElementById('dot-led').className.replace('status-led ', '')");
   const result = {};
@@ -98,17 +115,9 @@ async function run() {
   result.hintOnLong = await hintShown();
   // Let the card finish opening first: a late resize also refreshes the hint and would
   // hide a broken scroll listener.
-  await js(`(async () => {
-    const frame = () => new Promise(requestAnimationFrame);
-    await frame();
-    const opening = document.getAnimations().filter((a) => a instanceof CSSTransition);
-    await Promise.all(opening.map((a) => a.finished.catch(() => {})));
-    await frame();
-    await frame();
-  })()`);
+  await settled();
   await js("{ const c = document.getElementById('exp-command'); c.scrollTop = c.scrollHeight; }");
-  // A hidden window can take over 200 ms to draw a frame and report the scroll.
-  for (let i = 0; i < 40 && (await hintShown()); i++) await sleep(50);
+  await until(async () => !(await hintShown()));
   result.hintAtEnd = await hintShown();
   hub.clearAll();
 
@@ -132,14 +141,16 @@ async function run() {
   const mode = () => js("document.getElementById('notch').className.match(/state-\\w+/g).join(' ')");
   const rows = () =>
     js("[...document.querySelectorAll('.ai-open')].map((r) => [...r.children].slice(1).map((c) => c.textContent).join('|'))");
-  const center = (selector) =>
-    js(`(() => {
+  const center = async (selector) => {
+    await settled();
+    return js(`(() => {
       const r = document.querySelector('${selector}').getBoundingClientRect();
       return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
     })()`);
+  };
   result.modeBeforeHover = await mode();
   await mouse('mouseMoved', { x: 220, y: 20 });
-  await sleep(500);
+  await until(async () => (await mode()) === 'state-list');
   result.modeOnHover = await mode();
   result.rows = await rows();
   if (process.env.NOTCH_SHOT) {
@@ -148,10 +159,10 @@ async function run() {
   const gptOrCc = await center('.ai-row:nth-child(2) .ai-open');
   await mouse('mouseMoved', gptOrCc);
   await click(gptOrCc, () => add('claude', 'cc', 'working', 'notch for ai')); // update mid-click
-  await sleep(150);
+  await until(() => focused.length);
   result.focused = [...focused];
   await click(await center('.ai-row:nth-child(3) .ai-remove'));
-  await sleep(150);
+  await until(async () => (await rows()).length === 2);
   result.rowsAfterRemove = await rows();
 
   // A card replaces the list; collapsing it gives the list back, and its row reopens the card.

@@ -13,6 +13,7 @@ const __dirname = path.dirname(__filename);
 
 const OVERLAY_WIDTH = 440;
 const OVERLAY_HEIGHT = 420;
+const WM_ACTIVATEAPP = 0x001c;
 
 let mainWindow = null;
 let tray = null;
@@ -49,6 +50,16 @@ function createNotchWindow() {
   mainWindow.setAlwaysOnTop(true, 'screen-saver');
   mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   mainWindow.setIgnoreMouseEvents(true, { forward: true });
+
+  // Windows paints a title bar over a transparent window when the app gains or loses focus.
+  // Setting the background again clears it; 'blur' does not fire for an unfocusable window.
+  if (process.platform === 'win32') {
+    mainWindow.hookWindowMessage(WM_ACTIVATEAPP, () =>
+      setImmediate(() => {
+        if (!mainWindow.isDestroyed()) mainWindow.setBackgroundColor('#00000000');
+      })
+    );
+  }
 
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 }
