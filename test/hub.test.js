@@ -142,6 +142,24 @@ test('window titles are never executed', { skip: process.platform !== 'win32' },
   }
 });
 
+test('a finished session disappears by itself after 5 minutes', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1_000_000 });
+  const local = new EventHub(0, 'x');
+  await local.start();
+  t.after(() => local.stop());
+  const finish = () => local.ingestEvent({ source: 'claude', sessionId: 's', state: 'completed' });
+  let shown;
+  local.on('state', (s) => (shown = s.sessions.length));
+
+  for (const round of ['first', 'second']) {
+    finish();
+    t.mock.timers.tick(4 * 60 * 1000 + 50 * 1000);
+    assert.equal(shown, 1, round);
+    t.mock.timers.tick(30 * 1000); // no event arrives, only time passes
+    assert.equal(shown, 0, round);
+  }
+});
+
 test('a long silent task stays listed, a finished one expires', () => {
   const local = new EventHub(0, 'x');
   for (const state of ['working', 'completed']) {

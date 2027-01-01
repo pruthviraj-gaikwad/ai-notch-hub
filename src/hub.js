@@ -10,6 +10,11 @@ export const EXTENSION_ORIGIN = 'chrome-extension://ooighlajpbbomfjnhmfdhffpdehl
 const DECISIONS = new Set(['allow', 'deny', 'ask']);
 const PERMISSION_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
 
+const FINISHED_MAX_AGE_MS = 5 * 60 * 1000;
+// Long tasks can be silent for a while, so unfinished sessions are kept longer.
+const SILENT_MAX_AGE_MS = 60 * 60 * 1000;
+const EXPIRY_CHECK_MS = 10 * 1000;
+
 export class EventHub extends EventEmitter {
   constructor(port, token) {
     super();
@@ -24,6 +29,12 @@ export class EventHub extends EventEmitter {
   }
 
   start() {
+    // Without this, a finished session would stay visible until the next event.
+    this.expiryTimer = setInterval(() => {
+      if (this.removeExpired()) this.emitSnapshot();
+    }, EXPIRY_CHECK_MS);
+    this.expiryTimer.unref();
+
     this.server = http.createServer((req, res) => this._handleHttp(req, res));
     this.wss = new WebSocketServer({
       server: this.server,
@@ -61,6 +72,7 @@ export class EventHub extends EventEmitter {
   }
 
   stop() {
+    clearInterval(this.expiryTimer);
     for (const [, pending] of this.pendingPermissions) {
       clearTimeout(pending.timer);
       pending.resolve({ decision: 'ask', reason: 'Notch hub shutting down' });
@@ -70,14 +82,20 @@ export class EventHub extends EventEmitter {
     if (this.server) this.server.close();
   }
 
+  /** Forgets old sessions; returns whether any were removed. */
+  removeExpired() {
+    const before = this.sessions.size;
+    for (const [id, sess] of this.sessions) {
+      if (sess.state === 'needs_permission') continue;
+      const maxAge = sess.state === 'completed' ? FINISHED_MAX_AGE_MS : SILENT_MAX_AGE_MS;
+      if (Date.now() - sess.updatedAt > maxAge) this.sessions.delete(id);
+    }
+    return this.sessions.size < before;
+  }
+
   getSnapshot() {
     const now = Date.now();
-    // Long tasks can be silent for a while, so only finished sessions expire quickly.
-    for (const [id, sess] of this.sessions) {
-      if (sess.state !== 'needs_permission' && now - sess.updatedAt > (sess.state === 'completed' ? 10 : 60) * 60 * 1000) {
-        this.sessions.delete(id);
-      }
-    }
+    this.removeExpired();
 
     const pending = Array.from(this.pendingPermissions.values()).map((p) => p.item);
     const sessions = Array.from(this.sessions.values()).sort((a, b) => b.updatedAt - a.updatedAt);

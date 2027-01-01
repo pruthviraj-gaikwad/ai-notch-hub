@@ -12,7 +12,7 @@ npm start
 The Notch starts as a subtle dot at the top-center of your primary display (click-through when idle) and listens on `http://127.0.0.1:47821` (HTTP + WebSocket).
 
 ### List of AIs
-Hover over the Notch to see every connected AI and whether it needs you, is working or has finished. Click a row to open its window or tab, or **×** to remove it from the list. Cards that need an answer come first; collapse one to get to the list. Finished AIs leave the list after 10 minutes, and silent ones after an hour.
+Hover over the Notch to see every connected AI and whether it needs you, is working or has finished. Click a row to open its window or tab, or **×** to remove it from the list. Cards that need an answer come first; collapse one to get to the list. Finished AIs leave the list 5 minutes after they finish, and silent ones after an hour.
 
 ### Security
 On first start the app creates a secret token in `~/.ai-notch/token`. The bundled scripts read it automatically; any other HTTP client must send it as the `X-Notch-Token` header. Requests from web pages are refused, and only the bundled Chrome extension (fixed ID) may connect from a browser.
