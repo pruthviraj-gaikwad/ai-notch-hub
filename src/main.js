@@ -68,7 +68,8 @@ function createNotchWindow() {
 }
 
 function createTray() {
-  // Electron cannot load SVG here; tray@2x.png is picked up automatically on high-DPI screens.
+  // Electron cannot load SVG here, so these are rendered from icon.svg. The @ versions are
+  // picked up automatically on high-DPI screens.
   const icon = nativeImage.createFromPath(path.join(__dirname, 'assets', 'tray.png'));
 
   tray = new Tray(icon);
