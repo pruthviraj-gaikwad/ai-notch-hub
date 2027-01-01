@@ -29,7 +29,7 @@ Right-click the **A** and choose **Simulate Git Permission Prompt**. A card shou
 
 | AI | What to do |
 | --- | --- |
-| Claude Code (terminal or desktop app) | [Add the hooks](#1-claude-code-approve--deny-git--shell-commands) to your Claude settings |
+| Claude Code (terminal or desktop app) | [Run the installer](#1-claude-code-approve--deny-git--shell-commands) |
 | ChatGPT, Gemini, Claude in Chrome | [Load the Chrome extension](#2-chrome-browser-chatgpt-gemini-claudeai) |
 | Claude desktop chat | Nothing, it works by itself |
 | Antigravity | [Run the installer](#3-antigravity) |
@@ -60,7 +60,7 @@ Right-click the **A** and tick **Start with Windows**, so you don't need `npm st
 | "Port 47821 is already in use" | Another copy or program uses it. Quit the older copy and start again |
 | ChatGPT, Gemini or Claude in Chrome is missing | Reload the extension in `chrome://extensions`, then refresh the AI's tab |
 | The extension shows `ERR_CONNECTION_REFUSED` | The Notch wasn't running at that moment. Start it; the extension reconnects by itself |
-| Claude Code is missing | Check the folder path in your hooks, then start a new Claude Code session |
+| Claude Code is missing | Run its installer again, then start a new Claude Code session |
 | No card for a Claude Code command | Claude Code only asks when your permission rules don't already allow the command |
 | Only an orange dot, no card | You are already looking at the session that asks, or you collapsed the card. Hover over the dot |
 | Antigravity is missing | Run its installer again and restart Antigravity |
@@ -101,14 +101,13 @@ npm run test:sim
 ## Integrations
 
 ### 1. Claude Code (Approve / Deny `git` & Shell Commands)
-1. Make a copy of your settings file `%USERPROFILE%\.claude\settings.json`, if you have one, so you can go back.
-2. Open `integrations/claude-code/settings.example.json` and copy its `hooks` part into your settings file. If you already have hooks, keep them and add these next to them.
-3. In what you copied, replace every `c:/personal projects/notch for ai` with the path of your own project folder, written with `/` instead of `\`.
-4. Start a new Claude Code session.
-
-Good to know:
+```powershell
+node integrations/claude-code/install.js
+```
+This adds the hooks to `~/.claude/settings.json` for all projects (an existing file is backed up next to it, and your other settings and hooks are kept). Start a new Claude Code session afterwards.
 - `PermissionRequest` shows **Approve / Deny / Focus** in the Notch only when Claude Code would ask you anyway (shell commands, file edits, web fetches). Anything your permission rules already allow runs without a card.
-- If you copied an older version of this config, replace its `PreToolUse` entry with the new one.
+- Run the installer again if you move this folder or update the project; it replaces its own older hooks.
+- To remove it, delete the entries that contain `claude-code/notch-hook.js` from the settings file. `settings.example.json` shows all of them.
 - If AI Notch isn't running, the hook fails open and falls back to Claude Code's normal terminal prompt.
 
 Claude's questions and plans, and the desktop app's next-step box when it asks for a decision, appear on the Notch too, with a button that takes you to Claude to answer them there.
