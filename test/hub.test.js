@@ -124,6 +124,10 @@ test('the extension manifest key matches the allowed origin', () => {
   assert.equal(EXTENSION_ORIGIN, `chrome-extension://${id}`);
 });
 
+test('a process name is not replaced by a title match in another app', { skip: process.platform !== 'win32' }, async () => {
+  assert.equal(await focusWindow({ processName: 'no-such-process', windowTitle: 'a' }), false);
+});
+
 test('window titles are never executed', { skip: process.platform !== 'win32' }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'notch-'));
   const marker = path.join(dir, 'marker');

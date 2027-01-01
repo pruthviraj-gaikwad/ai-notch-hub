@@ -93,8 +93,18 @@ async function run() {
   await sleep(500);
   const hintShown = () => js("!document.getElementById('exp-more').classList.contains('hidden')");
   result.hintOnLong = await hintShown();
+  // Let the card finish opening first: a late resize also refreshes the hint and would
+  // hide a broken scroll listener.
+  await js(`(async () => {
+    const frame = () => new Promise(requestAnimationFrame);
+    await frame();
+    await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})));
+    await frame();
+    await frame();
+  })()`);
   await js("{ const c = document.getElementById('exp-command'); c.scrollTop = c.scrollHeight; }");
-  await sleep(100);
+  // A hidden window can take over 200 ms to draw a frame and report the scroll.
+  for (let i = 0; i < 40 && (await hintShown()); i++) await sleep(50);
   result.hintAtEnd = await hintShown();
   hub.clearAll();
 

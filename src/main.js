@@ -122,6 +122,7 @@ function registerIpc() {
     } else {
       focusWindow({
         pid: item?.meta?.pid,
+        processName: item?.meta?.processName,
         windowTitle: item?.meta?.windowTitle || item?.title,
         source: item?.source
       });

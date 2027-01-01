@@ -66,12 +66,15 @@ async function main() {
   const eventName = input.hook_event_name || '';
   const sessionId = `claude:${input.session_id || 'default'}`;
   const title = input.cwd ? path.basename(input.cwd) : 'Claude Code';
+  // The desktop app's window is named after the session, not the project folder.
+  const meta = process.env.CLAUDE_CODE_ENTRYPOINT === 'claude-desktop' ? { processName: 'claude' } : {};
 
   if (eventName === 'UserPromptSubmit') {
     await postJson('/event', {
       source: 'claude',
       sessionId,
       title,
+      meta,
       state: 'working',
       summary: 'Claude is working...'
     }).catch(() => {});
@@ -83,6 +86,7 @@ async function main() {
       source: 'claude',
       sessionId,
       title,
+      meta,
       state: 'completed',
       summary: 'Claude finished its response'
     }).catch(() => {});
@@ -94,6 +98,7 @@ async function main() {
       source: 'claude',
       sessionId,
       title,
+      meta,
       state: 'needs_input',
       summary: input.message || 'Claude needs your input'
     }).catch(() => {});
@@ -117,6 +122,7 @@ async function main() {
           source: 'claude',
           sessionId,
           title,
+          meta,
           prompt: {
             summary: `Allow ${toolName}?`,
             command

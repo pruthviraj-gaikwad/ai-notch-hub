@@ -37,10 +37,20 @@ Copy the hook config from `integrations/claude-code/settings.example.json` into 
    If you loaded an older copy, remove it and load it again so it gets the new fixed ID.
 4. Open ChatGPT or Gemini — when it generates in a background tab or asks for confirmation, the Notch updates and lets you click **Open Tab** to jump straight to that tab.
 
-### 3. Cursor & Antigravity
-Use `integrations/ide-bridge/notify-notch.js` from IDE hooks or tasks:
+### 3. Antigravity
 ```powershell
-node "c:/personal projects/notch for ai/integrations/ide-bridge/notify-notch.js" --source antigravity --state needs_input --title my-project --summary "Needs your approval"
+node integrations/antigravity/install.js
+```
+This adds the hooks to `~/.gemini/config/hooks.json` for all projects (an existing file is backed up and its hooks are kept). Restart Antigravity afterwards.
+- The Notch shows when Antigravity is working and when it has finished.
+- Risky commands (`git push`, `git reset --hard`, `git clean`, deleting files, publishing packages) show **Approve / Deny / Focus**. The list is in `integrations/antigravity/risky.js`; it matches command text, so it cannot catch a script that deletes files itself.
+- All other commands, and risky ones you don't answer, go through Antigravity's normal permission check.
+- To remove it, delete the `ai-notch` entry from `hooks.json`. Run the installer again if you move this folder.
+
+### 4. Cursor and other tools
+Use `integrations/ide-bridge/notify-notch.js` from hooks or tasks:
+```powershell
+node "c:/personal projects/notch for ai/integrations/ide-bridge/notify-notch.js" --source cursor --state needs_input --title my-project --summary "Needs your approval"
 ```
 With `--state needs_permission` it waits for your click and exits with `0` (approved), `1` (denied) or `2` (no decision, e.g. the Notch is not running). Only treat `0` as approval.
 
