@@ -11,6 +11,9 @@ npm start
 
 The Notch starts as a subtle dot at the top-center of your primary display (click-through when idle) and listens on `http://127.0.0.1:47821` (HTTP + WebSocket).
 
+### Stop and quit
+In the tray menu, **Stop AI Notch** hides the dot and all cards until you click **Start AI Notch**; meanwhile your AIs ask you in their own windows. **Quit AI Notch** closes it completely.
+
 ### Start with Windows
 Right-click the Notch's tray icon and tick **Start with Windows**. It adds one startup entry for your user only; untick it to remove the entry. If you move the project folder, untick and tick it again.
 

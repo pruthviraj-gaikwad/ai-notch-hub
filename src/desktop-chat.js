@@ -74,6 +74,11 @@ export class ChatTracker {
     else this._send('session_end');
   }
 
+  /** No more checks are coming. */
+  lostSight() {
+    for (let i = 0; i < CHECKS_TO_BELIEVE; i++) this.check({ chat: null, answering: false });
+  }
+
   _send(state, summary) {
     this.report({ ...SESSION, state, summary });
   }
@@ -101,7 +106,7 @@ export function watchDesktopChat(report) {
     });
     child.on('error', () => {}); // 'close' follows
     child.on('close', () => {
-      for (let i = 0; i < CHECKS_TO_BELIEVE; i++) tracker.check({ chat: null, answering: false });
+      tracker.lostSight();
       restart = setTimeout(start, RESTART_MS);
     });
   };
@@ -111,5 +116,6 @@ export function watchDesktopChat(report) {
     child.removeAllListeners('close');
     clearTimeout(restart);
     child.kill();
+    tracker.lostSight();
   };
 }

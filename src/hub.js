@@ -24,6 +24,7 @@ export class EventHub extends EventEmitter {
     this.sessions = new Map(); // sessionId -> session object
     this.pendingPermissions = new Map(); // requestId -> { item, resolve, timer }
     this.wsClients = new Set();
+    this.paused = false;
     this.server = null;
     this.wss = null;
   }
@@ -155,8 +156,19 @@ export class EventHub extends EventEmitter {
     return { ok: true, session: record };
   }
 
+  /** While paused nobody sees a card, so requests go straight back to the AI's own prompt. */
+  setPaused(paused) {
+    this.paused = paused;
+    if (!paused) return;
+    for (const requestId of [...this.pendingPermissions.keys()]) {
+      this.resolvePermission(requestId, 'ask', 'AI Notch was stopped');
+    }
+  }
+
   /** `res` is the waiting HTTP response, if any; its closing means the caller gave up. */
   requestPermission(evt, res) {
+    if (this.paused) return Promise.resolve({ decision: 'ask', reason: 'AI Notch is stopped' });
+
     const requestId = evt.prompt?.requestId || crypto.randomUUID();
     const source = evt.source || 'claude';
     const sessionId = evt.sessionId || `${source}:${evt.title || 'default'}`;

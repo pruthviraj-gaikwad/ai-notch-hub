@@ -168,3 +168,19 @@ test('a long silent task stays listed, a finished one expires', () => {
   }
   assert.deepEqual(local.getSnapshot().sessions.map((s) => s.id), ['working']);
 });
+
+test('a stopped notch hands every request back at once', async () => {
+  const local = new EventHub(0, 'x');
+  const ask = () => local.requestPermission({ source: 'claude', sessionId: 's', prompt: { command: 'git push' } });
+  const waiting = ask();
+  local.setPaused(true);
+  assert.equal((await waiting).decision, 'ask');
+  assert.equal((await ask()).decision, 'ask');
+  assert.equal(local.getSnapshot().pending.length, 0);
+
+  local.setPaused(false);
+  const shown = ask();
+  const [{ requestId }] = local.getSnapshot().pending;
+  local.resolvePermission(requestId, 'allow');
+  assert.equal((await shown).decision, 'allow');
+});

@@ -73,11 +73,30 @@ function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'assets', 'tray.png'));
 
   tray = new Tray(icon);
-  tray.setToolTip(`AI Notch (127.0.0.1:${DEFAULT_PORT})`);
+  updateTray();
+}
+
+/** Stopped: no dot, no cards, no chat checks. Only the tray icon stays, to start it again. */
+function setStopped(stopped) {
+  hub.setPaused(stopped);
+  stopWatchingChat();
+  stopWatchingChat = () => {};
+  if (stopped) {
+    mainWindow.hide();
+  } else {
+    stopWatchingChat = watchDesktopChat((event) => hub.ingestEvent(event));
+    mainWindow.showInactive();
+  }
+  updateTray();
+}
+
+function updateTray() {
+  tray.setToolTip(hub.paused ? 'AI Notch (stopped)' : `AI Notch (127.0.0.1:${DEFAULT_PORT})`);
 
   const contextMenu = Menu.buildFromTemplate([
     {
       label: 'Simulate Git Permission Prompt',
+      enabled: !hub.paused,
       click: () => {
         hub.requestPermission({
           source: 'claude',
@@ -108,6 +127,10 @@ function createTray() {
     {
       label: `Hub Port: ${DEFAULT_PORT}`,
       enabled: false
+    },
+    {
+      label: hub.paused ? 'Start AI Notch' : 'Stop AI Notch',
+      click: () => setStopped(!hub.paused)
     },
     {
       label: 'Quit AI Notch',
