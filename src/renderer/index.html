@@ -8,20 +8,20 @@
 </head>
 <body>
   <div id="root">
-    <div id="notch" class="notch state-dot" role="region" aria-label="AI Notch">
-      <!-- Idle / Dot View -->
+    <div id="notch" class="notch state-hidden" role="region" aria-label="AI Notch">
+      <!-- Dot View: something waits, but its card is not open -->
       <div class="dot-view" id="dot-view">
         <span class="status-led" id="dot-led"></span>
       </div>
 
-      <!-- Compact View: shown on hover while no AI is connected -->
+      <!-- Compact View: shown instead of the list while no AI is connected -->
       <div class="compact-view">
         <span class="status-led"></span>
         <span class="compact-source">AI Notch</span>
         <span class="compact-text">Listening for AIs...</span>
       </div>
 
-      <!-- List View: every tracked AI, shown on hover -->
+      <!-- List View: every tracked AI, shown next to the tray icon -->
       <div class="list-view" id="list-view" role="list"></div>
 
       <!-- Expanded Card View -->

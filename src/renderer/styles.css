@@ -23,6 +23,12 @@ html, body {
   padding-top: 6px;
 }
 
+/* The list grows upwards from the tray icon. */
+#root.list {
+  align-items: flex-end;
+  padding: 0 0 6px;
+}
+
 .notch {
   position: relative;
   background: rgba(12, 12, 15, 0.94);
@@ -39,6 +45,14 @@ html, body {
 }
 
 /* --- States --- */
+/* As small as the dot, so a card still grows out of the top middle. */
+.notch.state-hidden {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  visibility: hidden;
+}
+
 .notch.state-dot {
   width: 24px;
   height: 24px;

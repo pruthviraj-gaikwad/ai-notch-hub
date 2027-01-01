@@ -10,6 +10,9 @@ contextBridge.exposeInMainWorld('notchAPI', {
     return () => ipcRenderer.removeListener('notch:state', listener);
   },
   getInitialState: () => ipcRenderer.invoke('notch:get-state'),
+  /** A row of the list asks the Notch to show its card. */
+  openCard: (sessionId) => ipcRenderer.send('notch:open-card', sessionId),
+  onOpenCard: (callback) => ipcRenderer.on('notch:open-card', (_event, sessionId) => callback(sessionId)),
   setInteractive: (interactive) => ipcRenderer.send('notch:set-interactive', interactive),
   respondPermission: (requestId, decision) =>
     ipcRenderer.send('notch:respond-permission', { requestId, decision }),

@@ -16,7 +16,8 @@ async function run() {
   await app.whenReady();
   const hub = new EventHub(0, 'test');
   ipcMain.handle('notch:get-state', () => hub.getSnapshot());
-  ipcMain.on('notch:set-interactive', () => {});
+  let interactive = null;
+  ipcMain.on('notch:set-interactive', (_e, value) => (interactive = value));
   const focused = [];
   ipcMain.on('notch:focus-item', (_e, item) => focused.push(item.id));
   ipcMain.on('notch:dismiss-session', (_e, id) => hub.dismissSession(id));
@@ -24,21 +25,28 @@ async function run() {
     hub.resolvePermission(requestId, decision)
   );
 
-  const win = new BrowserWindow({
-    show: false,
-    width: 440,
-    height: 420,
-    // A hidden window may draw only once a second; off-screen rendering keeps animations real-time.
-    webPreferences: { preload: path.join(src, 'preload.js'), sandbox: false, offscreen: true }
-  });
-  win.webContents.setFrameRate(60);
-  await win.loadFile(path.join(src, 'renderer', 'index.html'));
-  hub.on('state', (s) => win.webContents.send('notch:state', s));
-  win.webContents.debugger.attach();
+  const open = async (view) => {
+    const win = new BrowserWindow({
+      show: false,
+      width: 440,
+      height: 420,
+      // A hidden window may draw only once a second; off-screen rendering keeps animations real-time.
+      webPreferences: { preload: path.join(src, 'preload.js'), sandbox: false, offscreen: true }
+    });
+    win.webContents.setFrameRate(60);
+    await win.loadFile(path.join(src, 'renderer', 'index.html'), { hash: view });
+    hub.on('state', (s) => win.webContents.send('notch:state', s));
+    win.webContents.debugger.attach();
+    return win;
+  };
+  const cards = await open('cards');
+  const list = await open('list');
+  ipcMain.on('notch:open-card', (_e, id) => cards.webContents.send('notch:open-card', id));
 
-  const js = (code) => win.webContents.executeJavaScript(code);
+  let target = cards; // the window that gets the mouse and the questions below
+  const js = (code) => target.webContents.executeJavaScript(code);
   const mouse = (type, point, pressed = 0) =>
-    win.webContents.debugger.sendCommand('Input.dispatchMouseEvent', {
+    target.webContents.debugger.sendCommand('Input.dispatchMouseEvent', {
       type,
       ...point,
       button: type === 'mouseMoved' ? 'none' : 'left',
@@ -82,6 +90,7 @@ async function run() {
   const until = async (done) => {
     for (let i = 0; i < 40 && !(await done()); i++) await sleep(50);
   };
+  const mode = () => js("document.getElementById('notch').className.match(/state-\\w+/g).join(' ')");
   const dotColor = () => js("document.getElementById('dot-led').className.replace('status-led ', '')");
   const result = {};
 
@@ -92,6 +101,8 @@ async function run() {
   );
   await sleep(150);
   result.clickDuringUpdate = hovered.decision;
+  // The mouse is still where the card was: clicks there must reach the window below.
+  result.afterAnswer = [await mode(), interactive];
   hub.clearAll();
 
   const first = ask('first');
@@ -121,24 +132,17 @@ async function run() {
   result.hintAtEnd = await hintShown();
   hub.clearAll();
 
-  hub.ingestEvent({ source: 'cursor', sessionId: 'busy', state: 'working', summary: 'busy' });
-  hub.ingestEvent({ source: 'claude', sessionId: 'done', state: 'completed', summary: 'done' });
-  await sleep(100);
-  result.dotWhenJustDone = await dotColor();
-  hub.sessions.get('done').updatedAt -= 7500;
-  hub.emitSnapshot();
-  await sleep(800);
-  result.dotAfterNotice = await dotColor();
-
   // The list: opens on hover, most urgent first, each row opens its own AI.
   hub.clearAll();
-  await mouse('mouseMoved', { x: 5, y: 400 });
+  await sleep(100);
+  target = list;
+  result.emptyList = await mode();
   const add = (source, id, state, title) => hub.ingestEvent({ source, sessionId: id, state, title });
   add('antigravity', 'agy', 'completed', 'reactNode');
   add('claude', 'cc', 'working', 'notch for ai');
   add('chrome', 'gpt', 'working', 'ChatGPT');
-  await sleep(400);
-  const mode = () => js("document.getElementById('notch').className.match(/state-\\w+/g).join(' ')");
+  await until(async () => (await mode()) === 'state-list');
+  result.modeOfList = await mode();
   const rows = () =>
     js("[...document.querySelectorAll('.ai-open')].map((r) => [...r.children].slice(1).map((c) => c.textContent).join('|'))");
   const center = async (selector) => {
@@ -148,13 +152,12 @@ async function run() {
       return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
     })()`);
   };
-  result.modeBeforeHover = await mode();
-  await mouse('mouseMoved', { x: 220, y: 20 });
-  await until(async () => (await mode()) === 'state-list');
-  result.modeOnHover = await mode();
+  target = cards;
+  result.nothingAtTop = await mode();
+  target = list;
   result.rows = await rows();
   if (process.env.NOTCH_SHOT) {
-    fs.writeFileSync(process.env.NOTCH_SHOT, (await win.webContents.capturePage()).toPNG());
+    fs.writeFileSync(process.env.NOTCH_SHOT, (await settled(), await list.webContents.capturePage()).toPNG());
   }
   const gptOrCc = await center('.ai-row:nth-child(2) .ai-open');
   await mouse('mouseMoved', gptOrCc);
@@ -165,29 +168,35 @@ async function run() {
   await until(async () => (await rows()).length === 2);
   result.rowsAfterRemove = await rows();
 
-  // A card replaces the list; collapsing it gives the list back, and its row reopens the card.
+  // A collapsed card leaves an orange dot; the dot or the card's row in the list reopens it.
+  const away = { x: 5, y: 400 };
+  const onDot = { x: 220, y: 18 };
   const p1 = ask('p1');
   const p2 = ask('p2');
+  target = cards;
   await sleep(900);
   result.modeWithCard = await mode();
   await click(await center('#btn-collapse'));
   await sleep(500);
-  result.modeCollapsed = await mode();
-  const away = { x: 5, y: 400 };
+  result.collapsed = [await mode(), await dotColor()];
+  await mouse('mouseMoved', away);
+  await mouse('mouseMoved', onDot);
+  await sleep(100);
+  result.collapsed.push(await mode());
   await mouse('mouseMoved', away);
   await sleep(500);
-  result.collapsedAway = [await mode(), await dotColor()];
-  await mouse('mouseMoved', { x: 220, y: 18 });
-  await sleep(500);
+  result.collapsed.push(await mode());
+
+  target = list;
   result.urgentFirst = (await rows()).slice(0, 2).every((r) => r.endsWith('Needs you'));
-  const p1Row = (await rows()).findIndex((r) => r.includes('|p1|')) + 1;
   const p2Row = (await rows()).findIndex((r) => r.includes('|p2|')) + 1;
   await click(await center(`.ai-row:nth-child(${p2Row}) .ai-open`));
+  target = cards;
   await sleep(900);
-  result.cardFromRow = await js("document.getElementById('exp-command').textContent");
+  result.cardFromRow = [await mode(), await js("document.getElementById('exp-command').textContent")];
   await click(await hoverApprove());
   await sleep(150);
-  result.answeredFromRow = [p1.decision, p2.decision, p1Row > 0];
+  result.answeredFromRow = [p1.decision, p2.decision];
 
   // While the user looks at the asking session, only the dot changes.
   hub.clearAll();
@@ -203,7 +212,7 @@ async function run() {
   const command = () => js("document.getElementById('exp-command').textContent");
   question('seen', 'local_1');
   result.inSight = [await looks()];
-  await mouse('mouseMoved', { x: 220, y: 18 });
+  await mouse('mouseMoved', onDot);
   result.inSight.push(await looks());
   await mouse('mouseMoved', away);
   result.inSight.push(await looks());

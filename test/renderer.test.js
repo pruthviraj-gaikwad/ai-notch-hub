@@ -21,6 +21,10 @@ test('a click on Approve registers even if an update arrives mid-click', () => {
   assert.equal(ui.clickDuringUpdate, 'allow');
 });
 
+test('after the answer nothing is left on screen and nothing blocks clicks', () => {
+  assert.deepEqual(ui.afterAnswer, ['state-hidden', false]);
+});
+
 test('a double-click answers only the first of two cards', () => {
   assert.deepEqual(ui.doubleClick, ['allow', 'pending']);
   assert.equal(ui.laterClick, 'allow');
@@ -31,14 +35,10 @@ test('a long command shows a hint until it has been scrolled to the end', () => 
   assert.equal(ui.hintAtEnd, false);
 });
 
-test('a finished session is announced, then gives way to a running one', () => {
-  assert.equal(ui.dotWhenJustDone, 'completed');
-  assert.equal(ui.dotAfterNotice, 'working');
-});
-
-test('hovering lists every AI, and a row opens its own window', () => {
-  assert.equal(ui.modeBeforeHover, 'state-dot');
-  assert.equal(ui.modeOnHover, 'state-list');
+test('the tray list shows every AI, the top of the screen none of them', () => {
+  assert.equal(ui.emptyList, 'state-compact');
+  assert.equal(ui.modeOfList, 'state-list');
+  assert.equal(ui.nothingAtTop, 'state-hidden');
   assert.deepEqual(ui.rows, [
     'ChatGPT|Chrome|Working',
     'Claude Code|notch for ai|Working',
@@ -48,13 +48,13 @@ test('hovering lists every AI, and a row opens its own window', () => {
   assert.equal(ui.rowsAfterRemove.length, 2);
 });
 
-test('cards come before the list, and a row opens its own card', () => {
+test('a collapsed card leaves an orange dot, and a row opens its own card', () => {
   assert.equal(ui.modeWithCard, 'state-expanded');
-  assert.equal(ui.modeCollapsed, 'state-list');
-  assert.deepEqual(ui.collapsedAway, ['state-dot', 'attention']);
+  // ... hovering over the dot shows the card for as long as the mouse stays.
+  assert.deepEqual(ui.collapsed, ['state-dot', 'attention', 'state-expanded', 'state-dot']);
   assert.equal(ui.urgentFirst, true);
-  assert.equal(ui.cardFromRow, 'p2');
-  assert.deepEqual(ui.answeredFromRow, ['pending', 'allow', true]);
+  assert.deepEqual(ui.cardFromRow, ['state-expanded', 'p2']);
+  assert.deepEqual(ui.answeredFromRow, ['pending', 'allow']);
 });
 
 test('a question from the session in front of the user only turns the dot orange', () => {

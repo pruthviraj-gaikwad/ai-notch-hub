@@ -9,21 +9,21 @@ npm install
 npm start
 ```
 
-The Notch starts as a subtle dot at the top-center of your primary display (click-through when idle) and listens on `http://127.0.0.1:47821` (HTTP + WebSocket).
+The Notch shows only its tray icon until an AI needs you; then a card opens at the top-center of your primary display. It listens on `http://127.0.0.1:47821` (HTTP + WebSocket).
 
 ### Stop and quit
-In the tray menu, **Stop AI Notch** hides the dot and all cards until you click **Start AI Notch**; meanwhile your AIs ask you in their own windows. **Quit AI Notch** closes it completely.
+In the tray menu, **Stop AI Notch** hides the list and all cards until you click **Start AI Notch**; meanwhile your AIs ask you in their own windows. **Quit AI Notch** closes it completely.
 
 ### Start with Windows
 Right-click the Notch's tray icon and tick **Start with Windows**. It adds one startup entry for your user only; untick it to remove the entry. If you move the project folder, untick and tick it again.
 
 Turn it on from a Notch you started yourself in a normal terminal: an entry made by a Notch running inside the Claude app may not be seen by Windows.
 
-### The dot
-The Notch stays a small dot: green while an AI is working, blue when one has finished, grey when nothing is going on. It opens by itself only when an AI needs your answer; if you collapse that card, the dot turns orange until you answer. The same happens while you are looking at the Claude Code session that asks, in the Claude desktop app: no card, only an orange dot. Switch away without answering and the card opens.
+### Cards
+A card opens by itself when an AI needs your answer. If you collapse it, an orange dot stays until you answer; hover over the dot to see the card. The same dot is shown while you are looking at the Claude Code session that asks, in the Claude desktop app. Switch away without answering and the card opens.
 
 ### List of AIs
-Hover over the Notch to see every connected AI and whether it needs you, is working or has finished. Click a row to open its window or tab, or **×** to remove it from the list. Cards that need an answer come first; collapse one to get to the list. Finished AIs leave the list 5 minutes after they finish, and silent ones after an hour.
+Hover over the tray icon to see every connected AI and whether it needs you, is working or has finished. Click a row to open its window or tab, or **×** to remove it from the list. AIs that need an answer come first. If the icon is hidden in the **^** menu, drag it onto the taskbar to keep it in reach. Finished AIs leave the list 5 minutes after they finish, and silent ones after an hour.
 
 ### Security
 On first start the app creates a secret token in `~/.ai-notch/token`. The bundled scripts read it automatically; any other HTTP client must send it as the `X-Notch-Token` header. Requests from web pages are refused, and only the bundled Chrome extension (fixed ID) may connect from a browser.

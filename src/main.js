@@ -6,6 +6,7 @@ import { watchDesktopChat } from './desktop-chat.js';
 import { focusWindow } from './focus.js';
 import { setStartWithWindows, startsWithWindows } from './startup.js';
 import { loadOrCreateToken } from './token.js';
+import { PANEL_HEIGHT, PANEL_WIDTH, TrayPanel } from './tray-panel.js';
 
 const require = createRequire(import.meta.url);
 const { app, BrowserWindow, dialog, ipcMain, screen, Tray, Menu, nativeImage } = require('electron');
@@ -17,21 +18,18 @@ const OVERLAY_WIDTH = 440;
 const OVERLAY_HEIGHT = 420;
 const WM_ACTIVATEAPP = 0x001c;
 
-let mainWindow = null;
+let mainWindow = null; // cards, top middle
+let listWindow = null; // list of AIs, next to the tray icon
+let trayPanel = null;
 let tray = null;
 let stopWatchingChat = () => {};
 const hub = new EventHub(DEFAULT_PORT, loadOrCreateToken());
 
-function createNotchWindow() {
-  const primaryDisplay = screen.getPrimaryDisplay();
-  const { width: screenWidth } = primaryDisplay.bounds;
-  const x = Math.round(screenWidth / 2 - OVERLAY_WIDTH / 2);
-
-  mainWindow = new BrowserWindow({
-    width: OVERLAY_WIDTH,
-    height: OVERLAY_HEIGHT,
-    x,
-    y: 0,
+/** A transparent, click-through window above all others that never takes the focus. */
+function createOverlay(bounds, view, show) {
+  const window = new BrowserWindow({
+    ...bounds,
+    show,
     frame: false,
     transparent: true,
     alwaysOnTop: true,
@@ -50,21 +48,29 @@ function createNotchWindow() {
     }
   });
 
-  mainWindow.setAlwaysOnTop(true, 'screen-saver');
-  mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  mainWindow.setIgnoreMouseEvents(true, { forward: true });
+  window.setAlwaysOnTop(true, 'screen-saver');
+  window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  window.setIgnoreMouseEvents(true, { forward: true });
 
   // Windows paints a title bar over a transparent window when the app gains or loses focus.
   // Setting the background again clears it; 'blur' does not fire for an unfocusable window.
   if (process.platform === 'win32') {
-    mainWindow.hookWindowMessage(WM_ACTIVATEAPP, () =>
+    window.hookWindowMessage(WM_ACTIVATEAPP, () =>
       setImmediate(() => {
-        if (!mainWindow.isDestroyed()) mainWindow.setBackgroundColor('#00000000');
+        if (!window.isDestroyed()) window.setBackgroundColor('#00000000');
       })
     );
   }
 
-  mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  window.loadFile(path.join(__dirname, 'renderer', 'index.html'), { hash: view });
+  return window;
+}
+
+function createWindows() {
+  const { width } = screen.getPrimaryDisplay().bounds;
+  const x = Math.round(width / 2 - OVERLAY_WIDTH / 2);
+  mainWindow = createOverlay({ x, y: 0, width: OVERLAY_WIDTH, height: OVERLAY_HEIGHT }, 'cards', true);
+  listWindow = createOverlay({ width: PANEL_WIDTH, height: PANEL_HEIGHT }, 'list', false);
 }
 
 function createTray() {
@@ -73,6 +79,14 @@ function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'assets', 'tray.png'));
 
   tray = new Tray(icon);
+  trayPanel = new TrayPanel({
+    window: listWindow,
+    tray,
+    screen,
+    mayOpen: () => !hub.paused,
+    // Drops sessions that expired since the last event.
+    beforeOpen: () => listWindow.webContents.send('notch:state', hub.getSnapshot())
+  });
   updateTray();
 }
 
@@ -82,13 +96,14 @@ const startWatchingChat = () =>
     (hostSession) => hub.setViewing(hostSession)
   );
 
-/** Stopped: no dot, no cards, no chat checks. Only the tray icon stays, to start it again. */
+/** Stopped: no list, no cards, no chat checks. Only the tray icon stays, to start it again. */
 function setStopped(stopped) {
   hub.setPaused(stopped);
   stopWatchingChat();
   stopWatchingChat = () => {};
   if (stopped) {
     mainWindow.hide();
+    trayPanel.close();
   } else {
     stopWatchingChat = startWatchingChat();
     mainWindow.showInactive();
@@ -97,7 +112,8 @@ function setStopped(stopped) {
 }
 
 function updateTray() {
-  tray.setToolTip(hub.paused ? 'AI Notch (stopped)' : `AI Notch (127.0.0.1:${DEFAULT_PORT})`);
+  // While running, hovering shows the list; a tooltip would cover it.
+  tray.setToolTip(hub.paused ? 'AI Notch (stopped)' : '');
 
   const contextMenu = Menu.buildFromTemplate([
     {
@@ -147,20 +163,29 @@ function updateTray() {
   // It can also be switched off in Task Manager while the Notch is running.
   contextMenu.on('menu-will-show', () => {
     contextMenu.getMenuItemById('startup').checked = startsWithWindows(app);
+    trayPanel.setMenuOpen(true);
   });
+  contextMenu.on('menu-will-close', () => trayPanel.setMenuOpen(false));
   tray.setContextMenu(contextMenu);
 }
 
 function registerIpc() {
   ipcMain.handle('notch:get-state', () => hub.getSnapshot());
 
-  ipcMain.on('notch:set-interactive', (_event, interactive) => {
-    if (!mainWindow || mainWindow.isDestroyed()) return;
+  ipcMain.on('notch:set-interactive', (event, interactive) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    if (!window) return;
     if (interactive) {
-      mainWindow.setIgnoreMouseEvents(false);
+      window.setIgnoreMouseEvents(false);
     } else {
-      mainWindow.setIgnoreMouseEvents(true, { forward: true });
+      window.setIgnoreMouseEvents(true, { forward: true });
     }
+    if (window === listWindow) trayPanel.listHovered = interactive;
+  });
+
+  ipcMain.on('notch:open-card', (_event, sessionId) => {
+    mainWindow.webContents.send('notch:open-card', sessionId);
+    trayPanel.close();
   });
 
   ipcMain.on('notch:respond-permission', (_event, { requestId, decision }) => {
@@ -207,14 +232,14 @@ app.whenReady().then(async () => {
     app.exit(1);
     return;
   }
-  createNotchWindow();
+  createWindows();
   createTray();
   registerIpc();
   stopWatchingChat = startWatchingChat();
 
   hub.on('state', (snapshot) => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('notch:state', snapshot);
+    for (const window of [mainWindow, listWindow]) {
+      if (!window.isDestroyed()) window.webContents.send('notch:state', snapshot);
     }
   });
 

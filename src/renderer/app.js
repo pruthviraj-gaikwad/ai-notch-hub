@@ -1,3 +1,7 @@
+// The same page is used for the cards at the top and for the list at the tray icon.
+const isList = location.hash === '#list';
+document.getElementById('root').classList.toggle('list', isList);
+
 const notchEl = document.getElementById('notch');
 const dotLed = document.getElementById('dot-led');
 
@@ -12,8 +16,6 @@ const expMore = document.getElementById('exp-more');
 const expActions = document.getElementById('exp-actions');
 const btnCollapse = document.getElementById('btn-collapse');
 
-// A finished session is announced this long before running ones take over the dot again.
-const COMPLETED_NOTICE_MS = 8000;
 // Longer than a double-click, so its second click cannot answer the next card.
 const ANSWER_GUARD_MS = 700;
 
@@ -27,22 +29,20 @@ const STATES = {
 let currentState = { pending: [], sessions: [] };
 let shownItem = null;
 let actionsKey = '';
-let noticeTimer = null;
 let userCollapsed = false;
 let chosenSessionId = null; // permission card picked from the list
 const listRows = new Map(); // session id -> row element
-let isHovered = false;
+let isPeeking = false; // the mouse went to the dot, so its card is shown while it stays
 
 // Keep transparent region click-through; only capture mouse over the notch itself
 notchEl.addEventListener('mouseenter', () => {
-  isHovered = true;
+  isPeeking = true;
   window.notchAPI.setInteractive(true);
   render();
-  refreshState(); // drops sessions that expired since the last event
 });
 
 notchEl.addEventListener('mouseleave', () => {
-  isHovered = false;
+  isPeeking = false;
   window.notchAPI.setInteractive(false);
   render();
 });
@@ -50,9 +50,12 @@ notchEl.addEventListener('mouseleave', () => {
 btnCollapse.addEventListener('click', (e) => {
   e.stopPropagation();
   userCollapsed = true;
+  isPeeking = false;
+  chosenSessionId = null;
   render();
 });
 
+/** The request or question to show as a card, if any AI needs the user. */
 function getPrimaryItem() {
   const { pending, sessions } = currentState;
   const waiting = [...pending, ...sessions.filter((s) => s.state === 'needs_input')];
@@ -60,9 +63,6 @@ function getPrimaryItem() {
     pending.find((p) => p.sessionId === chosenSessionId) ||
     waiting.find((item) => !isInSight(item)) ||
     waiting[0] ||
-    sessions.find((s) => noticeTimeLeft(s) > 0) ||
-    sessions.find((s) => s.state === 'working') ||
-    sessions[0] ||
     null
   );
 }
@@ -70,16 +70,6 @@ function getPrimaryItem() {
 /** True if the user has the very session open that is asking, so a card would only repeat it. */
 function isInSight(item) {
   return Boolean(item.meta?.hostSession) && item.meta.hostSession === currentState.viewing;
-}
-
-function noticeTimeLeft(session) {
-  return session.state === 'completed' ? session.updatedAt + COMPLETED_NOTICE_MS - Date.now() : 0;
-}
-
-function scheduleNoticeEnd() {
-  clearTimeout(noticeTimer);
-  const left = currentState.sessions.map(noticeTimeLeft).filter((ms) => ms > 0);
-  if (left.length) noticeTimer = setTimeout(render, Math.min(...left) + 20);
 }
 
 // Tells the user when part of a long command is out of view.
@@ -111,42 +101,41 @@ function getLedClass(item) {
   return 'working';
 }
 
-function render() {
-  scheduleNoticeEnd();
-  const primary = getPrimaryItem();
-  shownItem = primary;
-  const pendingCount = currentState.pending.length;
-  const attentionCount =
-    pendingCount +
-    currentState.sessions.filter((s) => s.state === 'needs_input').length;
-
-  if (attentionCount === 0) userCollapsed = false; // collapsing only applies to the cards it hid
-
-  dotLed.className = `status-led ${getLedClass(primary)}`;
-  notchEl.classList.toggle('has-attention', attentionCount > 0);
-
-  // A dot, unless an AI needs the user or the mouse is over it
-  let mode = 'state-dot';
-  const needsUser = pendingCount > 0 || primary?.state === 'needs_input';
-  if (primary && !userCollapsed && needsUser && (isHovered || !isInSight(primary))) {
-    mode = 'state-expanded';
-  } else if (primary && isHovered) {
-    mode = 'state-list';
-  } else if (isHovered) {
-    mode = 'state-compact';
-  }
-
-  // A card that opens by itself must not catch a click meant for something else.
-  if (mode === 'state-expanded' && !notchEl.classList.contains(mode)) actionsKey = '';
-  notchEl.classList.remove('state-dot', 'state-compact', 'state-list', 'state-expanded');
+function setMode(mode) {
+  notchEl.classList.remove('state-hidden', 'state-dot', 'state-compact', 'state-list', 'state-expanded');
   notchEl.classList.add(mode);
+}
 
-  if (!primary) {
-    actionsKey = '';
+function render() {
+  if (isList) {
+    renderList();
+    setMode(currentState.sessions.length ? 'state-list' : 'state-compact');
     return;
   }
 
-  renderList();
+  const primary = getPrimaryItem();
+  shownItem = primary;
+  const pendingCount = currentState.pending.length;
+  notchEl.classList.toggle('has-attention', Boolean(primary));
+
+  if (!primary) {
+    userCollapsed = false; // collapsing only applies to the cards it hid
+    actionsKey = '';
+    setMode('state-hidden');
+    // The mouse may still be where the card was; what is below it must get the clicks again.
+    isPeeking = false;
+    window.notchAPI.setInteractive(false);
+    return;
+  }
+
+  dotLed.className = `status-led ${getLedClass(primary)}`;
+  const isChosen = Boolean(chosenSessionId) && primary.sessionId === chosenSessionId;
+  const isOpen = isPeeking || isChosen || (!userCollapsed && !isInSight(primary));
+  const mode = isOpen ? 'state-expanded' : 'state-dot';
+
+  // A card that opens by itself must not catch a click meant for something else.
+  if (mode === 'state-expanded' && !notchEl.classList.contains(mode)) actionsKey = '';
+  setMode(mode);
 
   // Expanded view
   expSource.textContent = formatSourceName(primary);
@@ -237,9 +226,7 @@ function openSession(id) {
   const session = currentState.sessions.find((s) => s.id === id);
   if (!session) return;
   if (session.state === 'needs_permission') {
-    chosenSessionId = id;
-    userCollapsed = false;
-    render();
+    window.notchAPI.openCard(id);
     return;
   }
   window.notchAPI.focusItem(session);
@@ -298,14 +285,18 @@ function renderActions(item) {
   }
 }
 
-function refreshState() {
-  window.notchAPI.getInitialState().then((state) => {
-    if (state.updatedAt < (currentState.updatedAt || 0)) return; // an event arrived meanwhile
-    currentState = state;
+window.notchAPI.getInitialState().then((state) => {
+  if (state.updatedAt < (currentState.updatedAt || 0)) return; // an event arrived meanwhile
+  currentState = state;
+  render();
+});
+
+if (!isList) {
+  window.notchAPI.onOpenCard((sessionId) => {
+    chosenSessionId = sessionId;
     render();
   });
 }
-refreshState();
 
 window.notchAPI.onStateUpdate((state) => {
   const prevPending = currentState.pending.length;
